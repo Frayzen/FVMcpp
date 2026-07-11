@@ -35,7 +35,7 @@ int main() {
   std::cout << "==================================================\n\n";
 
   // 1. Build a basic 1D regular line mesh (3 Cells, 4 Nodes/Faces)
-  Mesh<1> mesh;
+  Mesh mesh(1);
   mesh.nodes = {{0.0}, {1.0}, {2.0}, {3.0}};
 
   // Cells -> Nodes mapping
@@ -60,7 +60,7 @@ int main() {
   printRpn(rpn_pipeline, global_data);
 
   // 4. Initialize and launch the FVM Single-Pass Coefficient tracking Solver
-  FVMSolver<1> solver(rpn_pipeline, mesh);
+  FVMSolver solver(rpn_pipeline, mesh);
 
   // This executes your parallel cell thread loops, processes the custom
   // operations, and will run your custom print statements at the end of the

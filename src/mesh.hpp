@@ -1,21 +1,27 @@
 #pragma once
 #include "csr.hpp"
+#include <cassert>
 #include <vector>
 
-template <int Dim> struct Point {
-  double coords[Dim];
-};
-
-template <int Dim> class Mesh {
+class Mesh {
 public:
-  std::vector<Point<Dim>> nodes;
+  std::vector<std::vector<double>> nodes;
 
   // Clean structural objects
   CSR cell_to_nodes;
   CSR cell_to_faces;
 
-  // Fixed size mapping per face
-  static constexpr size_t NodesPerFace = (Dim == 1) ? 1 : 2;
+  size_t Dim;
+  size_t NodesPerFace;
+  Mesh() = delete;
+
+  Mesh(int dim) : Dim(dim) {
+    assert(dim == 1 || dim == 2 || dim == 3);
+    NodesPerFace = Dim + 1;
+  }
+
+  // Size mapping per face
+
   std::vector<size_t> face_node_indices;
 
   size_t numCells() const { return cell_to_nodes.size(); }
@@ -42,8 +48,8 @@ public:
   }
 };
 
-Mesh<1> createCleanTestMesh1D() {
-  Mesh<1> mesh;
+Mesh createCleanTestMesh1D() {
+  Mesh mesh(1);
 
   // 4 Nodes in 1D space
   mesh.nodes = {{0.0}, {1.0}, {2.0}, {3.0}};
