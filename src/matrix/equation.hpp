@@ -1,5 +1,6 @@
 #pragma once
 #include <cassert>
+#include <iostream>
 #include <ostream>
 
 class Equation {
@@ -21,11 +22,11 @@ public:
 
   // --- Core Accessors ---
 
-  double &self() { return data_ptr[0]; }
-  const double &self() const { return data_ptr[0]; }
+  double &self() { return data_ptr[1]; }
+  const double &self() const { return data_ptr[1]; }
 
-  double &constant() { return data_ptr[1]; }
-  const double &constant() const { return data_ptr[1]; }
+  double &constant() { return data_ptr[0]; }
+  const double &constant() const { return data_ptr[0]; }
 
   // Access an arbitrary neighbor coefficient sequentially (0 to N-1)
   double &neighbor(int neighbor_idx) {
@@ -46,4 +47,25 @@ public:
     assert(idx >= 0 && idx < total_components);
     return data_ptr[idx];
   }
+
+  void multiplyContribute(const Equation &rhs, Equation &res) const {
+    assert(rhs.total_components == total_components);
+    auto lhsconst = constant();
+    auto rhsconst = rhs.constant();
+    for (int i = 1; i < total_components; i++) {
+      assert(data_ptr[i] == 0 || rhs[i] == 0);
+      res[i] += rhsconst * data_ptr[i] + lhsconst * rhs[i];
+    }
+    res.constant() += lhsconst * rhsconst;
+  }
 };
+
+std::ostream &operator<<(std::ostream &os, Equation eq) {
+  os << "Coeffs: [";
+  for (int n = 0; n < eq.size() - 2; ++n) {
+    os << "neighbour " << n << ":" << eq.neighbor(n) << ", ";
+  }
+  os << "self:" << eq.self() << ", const:" << eq.constant() << "]\n";
+
+  return os;
+}

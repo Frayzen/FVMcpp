@@ -36,24 +36,21 @@ int main() {
 
   // 1. Build a basic 1D regular line mesh (3 Cells, 4 Nodes/Faces)
   Mesh mesh(1);
-  mesh.nodes = {{0.0}, {1.0}, {2.0}, {3.0}};
+  mesh.nodes = {{0.0}};
 
   // Cells -> Nodes mapping
   mesh.cell_to_nodes.appendRow({0, 1}); // Cell 0
-  mesh.cell_to_nodes.appendRow({1, 2}); // Cell 1
-  mesh.cell_to_nodes.appendRow({2, 3}); // Cell 2
 
   // Faces -> Nodes mapping (In 1D, each face matches a node index)
-  mesh.face_node_indices = {0, 1, 2, 3};
+  mesh.face_node_indices = {0, 1};
 
   // Cells -> Faces mapping
   mesh.cell_to_faces.appendRow({0, 1}); // Cell 0 bounded by face 0, 1
-  mesh.cell_to_faces.appendRow({1, 2}); // Cell 1 bounded by face 1, 2
-  mesh.cell_to_faces.appendRow({2, 3}); // Cell 2 bounded by face 2, 3
 
   // 2. Define the PDE AST via Expressions: u + div(grad(u)) = 3
-  auto u = createUnknown(1, FVMLocation::CellCenter);
-  auto pde_system = u + div(grad(u)) - scalar(3.0);
+  auto u = createUnknown(1, 2, FVMLocation::CellCenter);
+  auto m = mat(2, 2, {1.0, 0.0, 0.0, 1.0});
+  auto pde_system = u + div(grad(m * u)) - mat(2, 1, {1.0, 2.0});
 
   // 3. Compile/Flatten the AST expression down to RPN pipelines
   auto [global_data, rpn_pipeline] = pde_system.create();

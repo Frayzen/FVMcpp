@@ -40,6 +40,8 @@ public:
         var_view.cellEquations(r, c).getEquation(target_eq).self() = 1.0;
       }
     }
+    std::cout << "INCREASE BY " << var_view.requiredAllocationSize()
+              << std::endl;
     scratch_ptr += var_view.requiredAllocationSize();
   }
 
@@ -48,19 +50,22 @@ public:
     stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, op.location};
     MatrixView const_view(thread_scratchpad + scratch_ptr, op.rows, op.cols,
                           NumNeighbors, op.location);
+    assert(op.location == FVMLocation::CellCenter);
     for (int idx = 0; idx < op.rows * op.cols; ++idx) {
-      int target_eq =
-          (op.location == FVMLocation::CellCenter) ? 0 : NumNeighbors;
       const_view.cellEquations(idx / op.cols, idx % op.cols)
-          .getEquation(target_eq)
+          .getEquation(0)
           .constant() = global_data[op.data_index + idx];
     }
+
+    std::cout << "INCREASE BY " << const_view.requiredAllocationSize()
+              << std::endl;
     scratch_ptr += const_view.requiredAllocationSize();
   }
 
   void handleGrad(const RPNNode &op) {
+    // TODO FIXME
     StackDescriptor right = stack[stack_idx--];
-    assert(op.rows == Dim && op.cols == right.cols);
+    assert(op.cols == Dim && op.rows == right.rows);
     assert(right.location == FVMLocation::CellCenter);
     assert(op.location == FVMLocation::FaceCenter);
     stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, op.location};
@@ -100,9 +105,10 @@ public:
       printLocalSystem(cell_view);
       std::cout << "FaceCenter Output:\n";
       printLocalSystem(grad_view);
-      std::cout << "POINTER " << grad_view.data() << "\n";
     }
 
+    std::cout << "INCREASE BY " << grad_view.requiredAllocationSize()
+              << std::endl;
     scratch_ptr += grad_view.requiredAllocationSize();
   }
 
@@ -150,6 +156,8 @@ public:
       printLocalSystem(cell_view);
     }
 
+    std::cout << "INCREASE BY " << cell_view.requiredAllocationSize()
+              << std::endl;
     scratch_ptr += cell_view.requiredAllocationSize();
   }
 
@@ -160,8 +168,16 @@ public:
     StackDescriptor left = (is_binary)
                                ? stack[stack_idx--]
                                : StackDescriptor{0, 0, 0, FVMLocation::Unknown};
+    if (debug) {
+      std::cout << "--- Debug: Binary Operation ---\n";
+      std::cout << "Left Input:\n";
+      printLocalSystem(MatrixView(thread_scratchpad + left.offset, left.rows,
+                                  left.cols, NumNeighbors, left.location));
+      std::cout << "Right Input:\n";
+      printLocalSystem(MatrixView(thread_scratchpad + right.offset, right.rows,
+                                  right.cols, NumNeighbors, right.location));
+    }
 
-    scratch_ptr = (is_binary) ? left.offset : right.offset;
     stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, op.location};
 
     MatrixView left_view(thread_scratchpad + left.offset, left.rows, left.cols,
@@ -170,7 +186,23 @@ public:
                           right.cols, NumNeighbors, right.location);
     MatrixView res_view(thread_scratchpad + scratch_ptr, op.rows, op.cols,
                         NumNeighbors, op.location);
+    // check overlapping memory regions
+    assert(!res_view.overlapsWith(left_view));
+    assert(!res_view.overlapsWith(right_view));
+
     apply(op, left_view, right_view, res_view);
+    if (debug) {
+      std::cout << "--- Debug: Binary Operation ---\n";
+      std::cout << "Left Input:\n";
+      printLocalSystem(left_view);
+      std::cout << "Right Input:\n";
+      printLocalSystem(right_view);
+      std::cout << "Result Output:\n";
+      printLocalSystem(res_view);
+    }
+
+    std::cout << "INCREASE BY " << res_view.requiredAllocationSize()
+              << std::endl;
     scratch_ptr += res_view.requiredAllocationSize();
   }
 
@@ -188,27 +220,26 @@ public:
       res.sub(right);
       break;
     case OpType::Multiply:
-      if (left.getRows() == 1 && left.getCols() == 1) {
-        // Left scalar is CellCenter (1 equation row -> index 0)
-        double left_scalar = left.cellEquations(0, 0).getEquation(0).constant();
-        for (size_t i = 0; i < res.requiredAllocationSize(); ++i)
-          res.data()[i] = right.data()[i] * left_scalar;
-      } else {
-        assert(left.getCols() == right.getRows());
-        res.fill(0.0);
-        for (int i = 0; i < res.getRows(); ++i) {
-          for (int j = 0; j < res.getCols(); ++j) {
-            EquationsMatrix res_mat = res.cellEquations(i, j);
-            for (int k = 0; k < left.getCols(); ++k) {
-              EquationsMatrix l_mat = left.cellEquations(i, k);
-              EquationsMatrix r_mat = right.cellEquations(k, j);
-              for (int e = 0; e < res_mat.getTotalEquations(); ++e) {
-                Equation e_res = res_mat.getEquation(e);
-                Equation e_l = l_mat.getEquation(e);
-                Equation e_r = r_mat.getEquation(e);
-                for (int comp = 0; comp < e_res.size(); ++comp) {
-                  e_res[comp] += e_l[comp] * e_r[comp];
-                }
+      res.fill(0.0);
+      for (int eq_id = 0; eq_id < left.getEquationsPerMatrix(); eq_id++) {
+        if (left.getRows() == 1 && left.getCols() == 1) {
+          auto left_eq = left.cellEquations(0, 0).getEquation(eq_id);
+          for (int i = 0; i < right.getRows(); i++) {
+            for (int j = 0; j < right.getCols(); j++) {
+              auto res_eq = res.cellEquations(i, j).getEquation(eq_id);
+              right.cellEquations(i, j).getEquation(eq_id).multiplyContribute(
+                  left_eq, res_eq);
+            }
+          }
+        } else {
+          assert(left.getCols() == right.getRows());
+          for (int i = 0; i < res.getRows(); ++i) {
+            for (int j = 0; j < res.getCols(); ++j) {
+              auto res_eq = res.cellEquations(i, j).getEquation(eq_id);
+              for (int k = 0; k < left.getCols(); ++k) {
+                auto l_eq = left.cellEquations(i, k).getEquation(eq_id);
+                auto r_eq = right.cellEquations(k, j).getEquation(eq_id);
+                l_eq.multiplyContribute(r_eq, res_eq);
               }
             }
           }

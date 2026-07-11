@@ -3,6 +3,8 @@
 #include <cassert>
 #include <vector>
 
+const int UNKNOWN_DIM = -1;
+
 class Expression {
 public:
   OpType type;
@@ -17,11 +19,13 @@ public:
              std::vector<double> data = {})
       : type(t), rows(r), cols(c), dim(d), location(loc),
         local_data(std::move(data)) {
-    assert(dim >= 1 && dim <= 3);
+    assert(dim == UNKNOWN_DIM || (dim >= 1 && dim <= 3));
   }
 
   void flatten(std::vector<RPNNode> &rpn_nodes,
                std::vector<double> &global_data) const {
+    assert(dim != UNKNOWN_DIM);
+    assert(location != FVMLocation::Unknown);
     for (const auto &child : children) {
       child.flatten(rpn_nodes, global_data);
     }
@@ -53,64 +57,92 @@ public:
 };
 
 // Create an unknown field (defaults to 1D scalar field)
-inline Expression createUnknown(int dim = 1,
+inline Expression createUnknown(int dim = 1, int rows = 1,
                                 FVMLocation loc = FVMLocation::CellCenter) {
-  return Expression(OpType::Variable, 1, 1, dim, loc);
+  return Expression(OpType::Variable, rows, 1, dim, loc);
 }
 
 // Create a constant scalar (Must explicitly declare its evaluation grid
 // dimension)
-inline Expression scalar(double val, int dim = 1) {
-  return Expression(OpType::Constant, 1, 1, dim, FVMLocation::CellCenter,
+inline Expression scalar(double val) {
+  return Expression(OpType::Constant, 1, 1, UNKNOWN_DIM, FVMLocation::Unknown,
                     {val});
 }
 
 // Create a matrix constant
-inline Expression mat(int rows, int cols, int dim,
+inline Expression mat(int rows, int cols,
                       std::initializer_list<double> values) {
   assert(rows > 0 && cols > 0);
   assert(values.size() == static_cast<size_t>(rows * cols));
-  return Expression(OpType::Matrix, rows, cols, dim, FVMLocation::CellCenter,
-                    std::vector<double>(values));
+  return Expression(OpType::Matrix, rows, cols, UNKNOWN_DIM,
+                    FVMLocation::Unknown, std::vector<double>(values));
+}
+
+inline FVMLocation checkLocations(Expression &a, Expression &b) {
+  if (a.location == FVMLocation::Unknown) {
+    assert(b.location != FVMLocation::Unknown);
+    a.location = b.location;
+    return b.location;
+  } else if (b.location == FVMLocation::Unknown) {
+    assert(a.location != FVMLocation::Unknown);
+    b.location = a.location;
+    return a.location;
+  }
+  assert(a.location == b.location);
+  return a.location;
+}
+
+inline int checkDimensions(Expression &a, Expression &b) {
+  if (a.dim == UNKNOWN_DIM) {
+    a.dim = b.dim;
+    return b.dim;
+  } else if (b.dim == UNKNOWN_DIM) {
+    b.dim = a.dim;
+    return a.dim;
+  }
+  assert(a.dim == b.dim);
+  assert(a.rows > 0 && a.cols > 0);
+  assert(b.rows > 0 && b.cols > 0);
+  return a.dim;
 }
 
 // --- Multi-Dimensional Verified Operator Overloads ---
 
 inline Expression operator+(Expression a, Expression b) {
-  assert(a.dim == b.dim && "Dimension mismatch between Expressions!");
-  assert(a.location == b.location);
+  auto dim = checkDimensions(a, b);
+  auto loc = checkLocations(a, b);
   assert(a.rows == b.rows && a.cols == b.cols);
 
-  Expression expr(OpType::Add, a.rows, a.cols, a.dim, a.location);
+  Expression expr(OpType::Add, a.rows, a.cols, dim, loc);
   expr.children.push_back(std::move(a));
   expr.children.push_back(std::move(b));
   return expr;
 }
 
 inline Expression operator-(Expression a, Expression b) {
-  assert(a.dim == b.dim && "Dimension mismatch between Expressions!");
-  assert(a.location == b.location);
+  auto dim = checkDimensions(a, b);
+  auto loc = checkLocations(a, b);
   assert(a.rows == b.rows && a.cols == b.cols);
 
-  Expression expr(OpType::Sub, a.rows, a.cols, a.dim, a.location);
+  Expression expr(OpType::Sub, a.rows, a.cols, dim, loc);
   expr.children.push_back(std::move(a));
   expr.children.push_back(std::move(b));
   return expr;
 }
 
 inline Expression operator*(Expression a, Expression b) {
-  assert(a.dim == b.dim && "Dimension mismatch between Expressions!");
+  auto dim = checkDimensions(a, b);
+  auto loc = checkLocations(a, b);
 
   if (a.type == OpType::Constant) {
-    Expression expr(OpType::Multiply, b.rows, b.cols, b.dim, b.location);
+    Expression expr(OpType::Multiply, b.rows, b.cols, dim, loc);
     expr.children.push_back(std::move(a));
     expr.children.push_back(std::move(b));
     return expr;
   }
 
-  assert(a.location == b.location);
   assert(a.cols == b.rows);
-  Expression expr(OpType::Multiply, a.rows, b.cols, a.dim, a.location);
+  Expression expr(OpType::Multiply, a.rows, b.cols, dim, loc);
   expr.children.push_back(std::move(a));
   expr.children.push_back(std::move(b));
   return expr;
@@ -119,17 +151,16 @@ inline Expression operator*(Expression a, Expression b) {
 // Allows 3.0 * expr shorthand by reading/inheriting context dimension directly
 // from RHS node
 inline Expression operator*(double val, Expression b) {
-  return scalar(val, b.dim) * b;
+  return scalar(val) * b;
 }
 
 // --- DIFFERENTIAL OPERATORS ---
 
 inline Expression grad(Expression u) {
   assert(u.location == FVMLocation::CellCenter);
-  assert(u.rows == 1);
 
-  int out_rows = u.dim;
-  int out_cols = u.cols;
+  int out_rows = u.rows;
+  int out_cols = u.dim;
 
   Expression expr(OpType::Grad, out_rows, out_cols, u.dim,
                   FVMLocation::FaceCenter);
@@ -139,7 +170,7 @@ inline Expression grad(Expression u) {
 
 inline Expression div(Expression u) {
   assert(u.location == FVMLocation::FaceCenter);
-  assert(u.rows == u.dim);
+  assert(u.cols == u.dim);
 
   // Divergence reduces face dimensions tracking payload back down to a scalar
   // 1x1 CellCenter space
@@ -149,11 +180,11 @@ inline Expression div(Expression u) {
 }
 
 inline Expression dot(Expression a, Expression b) {
-  assert(a.dim == b.dim && "Dimension mismatch between Expressions!");
-  assert(a.location == b.location);
+  auto dim = checkDimensions(a, b);
+  auto loc = checkLocations(a, b);
   assert(a.rows == b.rows && a.cols == b.cols);
 
-  Expression expr(OpType::Dot, 1, 1, a.dim, a.location);
+  Expression expr(OpType::Dot, 1, 1, dim, loc);
   expr.children.push_back(std::move(a));
   expr.children.push_back(std::move(b));
   return expr;

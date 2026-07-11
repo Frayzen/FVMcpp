@@ -71,4 +71,9 @@ public:
     for (size_t i = 0; i < total_elements; ++i)
       data_ptr[i] = value;
   }
+
+  bool overlapsWith(const MatrixView &other) const {
+    return other.data_ptr < (data_ptr + requiredAllocationSize()) &&
+           other.data_ptr > data_ptr;
+  }
 };

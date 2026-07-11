@@ -14,12 +14,7 @@ inline void printLocalSystem(const MatrixView &final_view) {
           std::cout << "    [Eq for Neighbor " << e << "]: ";
         }
 
-        std::cout << "Coeffs: [";
-        for (int n = 0; n < final_view.getNumNeighbors(); ++n) {
-          std::cout << "neighbour " << n << ":" << eq.neighbor(n) << ", ";
-        }
-        std::cout << "self:" << eq.self() << ", const:" << eq.constant()
-                  << "]\n";
+        std::cout << eq << std::endl;
       }
     }
   }
