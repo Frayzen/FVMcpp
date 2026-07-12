@@ -70,12 +70,42 @@ inline Expression scalar(double val) {
 }
 
 // Create a matrix constant
-inline Expression mat(int rows, int cols,
-                      std::initializer_list<double> values) {
+inline Expression mat(int rows, int cols, std::vector<double> values) {
   assert(rows > 0 && cols > 0);
   assert(values.size() == static_cast<size_t>(rows * cols));
   return Expression(OpType::Matrix, rows, cols, UNKNOWN_DIM,
-                    FVMLocation::Unknown, std::vector<double>(values));
+                    FVMLocation::Unknown, values);
+}
+
+inline Expression matCols(std::vector<std::vector<double>> values) {
+  assert(values.size() > 0);
+  std::vector<double> res;
+  for (size_t i = 0; i < values.size() - 1; i++) {
+    assert(values[i].size() == values[i + 1].size());
+    res.insert(res.end(), values[i].begin(), values[i].end());
+  }
+  return Expression(OpType::Matrix, values.size(), values[0].size(),
+                    UNKNOWN_DIM, FVMLocation::Unknown, res);
+}
+
+inline Expression matRows(std::vector<std::vector<double>> values) {
+  assert(values.size() > 0);
+  std::vector<double> res;
+  for (size_t i = 0; i < values.size(); i++) {
+    if (i < values.size() - 1) {
+      assert(values[i].size() == values[i + 1].size());
+    }
+    res.insert(res.end(), values[i].begin(), values[i].end());
+  }
+  return Expression(OpType::Matrix, values.size(), values[0].size(),
+                    UNKNOWN_DIM, FVMLocation::Unknown, res);
+}
+
+inline Expression vec(int rows, std::initializer_list<double> values) {
+  return mat(rows, 1, values);
+}
+inline Expression vec(std::vector<double> values) {
+  return mat(values.size(), 1, values);
 }
 
 inline FVMLocation checkLocations(Expression &a, Expression &b) {
@@ -148,12 +178,6 @@ inline Expression operator*(Expression a, Expression b) {
   return expr;
 }
 
-// Allows 3.0 * expr shorthand by reading/inheriting context dimension directly
-// from RHS node
-inline Expression operator*(double val, Expression b) {
-  return scalar(val) * b;
-}
-
 // --- DIFFERENTIAL OPERATORS ---
 
 inline Expression grad(Expression u) {
@@ -188,4 +212,12 @@ inline Expression dot(Expression a, Expression b) {
   expr.children.push_back(std::move(a));
   expr.children.push_back(std::move(b));
   return expr;
+}
+
+inline Expression operator+(Expression a, double b) { return a + scalar(b); }
+
+inline Expression operator-(Expression a, double b) { return a - scalar(b); }
+
+inline Expression operator*(double val, Expression b) {
+  return scalar(val) * b;
 }

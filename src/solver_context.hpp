@@ -40,8 +40,6 @@ public:
         var_view.cellEquations(r, c).getEquation(target_eq).self() = 1.0;
       }
     }
-    std::cout << "INCREASE BY " << var_view.requiredAllocationSize()
-              << std::endl;
     scratch_ptr += var_view.requiredAllocationSize();
   }
 
@@ -51,19 +49,17 @@ public:
     MatrixView const_view(thread_scratchpad + scratch_ptr, op.rows, op.cols,
                           NumNeighbors, op.location);
     assert(op.location == FVMLocation::CellCenter);
+    const_view.fill(0);
     for (int idx = 0; idx < op.rows * op.cols; ++idx) {
       const_view.cellEquations(idx / op.cols, idx % op.cols)
           .getEquation(0)
           .constant() = global_data[op.data_index + idx];
     }
 
-    std::cout << "INCREASE BY " << const_view.requiredAllocationSize()
-              << std::endl;
     scratch_ptr += const_view.requiredAllocationSize();
   }
 
   void handleGrad(const RPNNode &op) {
-    // TODO FIXME
     StackDescriptor right = stack[stack_idx--];
     assert(op.cols == Dim && op.rows == right.rows);
     assert(right.location == FVMLocation::CellCenter);
@@ -107,8 +103,6 @@ public:
       printLocalSystem(grad_view);
     }
 
-    std::cout << "INCREASE BY " << grad_view.requiredAllocationSize()
-              << std::endl;
     scratch_ptr += grad_view.requiredAllocationSize();
   }
 
@@ -156,8 +150,6 @@ public:
       printLocalSystem(cell_view);
     }
 
-    std::cout << "INCREASE BY " << cell_view.requiredAllocationSize()
-              << std::endl;
     scratch_ptr += cell_view.requiredAllocationSize();
   }
 
@@ -168,16 +160,6 @@ public:
     StackDescriptor left = (is_binary)
                                ? stack[stack_idx--]
                                : StackDescriptor{0, 0, 0, FVMLocation::Unknown};
-    if (debug) {
-      std::cout << "--- Debug: Binary Operation ---\n";
-      std::cout << "Left Input:\n";
-      printLocalSystem(MatrixView(thread_scratchpad + left.offset, left.rows,
-                                  left.cols, NumNeighbors, left.location));
-      std::cout << "Right Input:\n";
-      printLocalSystem(MatrixView(thread_scratchpad + right.offset, right.rows,
-                                  right.cols, NumNeighbors, right.location));
-    }
-
     stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, op.location};
 
     MatrixView left_view(thread_scratchpad + left.offset, left.rows, left.cols,
@@ -186,23 +168,22 @@ public:
                           right.cols, NumNeighbors, right.location);
     MatrixView res_view(thread_scratchpad + scratch_ptr, op.rows, op.cols,
                         NumNeighbors, op.location);
-    // check overlapping memory regions
     assert(!res_view.overlapsWith(left_view));
     assert(!res_view.overlapsWith(right_view));
 
     apply(op, left_view, right_view, res_view);
     if (debug) {
-      std::cout << "--- Debug: Binary Operation ---\n";
+      std::cout << "--- Debug: Binary Operation " << op.type << " ---\n";
       std::cout << "Left Input:\n";
       printLocalSystem(left_view);
       std::cout << "Right Input:\n";
       printLocalSystem(right_view);
       std::cout << "Result Output:\n";
+      std::cout << "res ptr " << scratch_ptr << " and last stack "
+                << stack[stack_idx].offset << std::endl;
       printLocalSystem(res_view);
     }
 
-    std::cout << "INCREASE BY " << res_view.requiredAllocationSize()
-              << std::endl;
     scratch_ptr += res_view.requiredAllocationSize();
   }
 
@@ -210,14 +191,18 @@ public:
              MatrixView &res) {
     switch (op.type) {
     case OpType::Add:
-      for (size_t i = 0; i < res.requiredAllocationSize(); ++i)
-        res.data()[i] = left.data()[i];
-      res.add(right);
+      assert(res.requiredAllocationSize() == left.requiredAllocationSize());
+      assert(res.requiredAllocationSize() == right.requiredAllocationSize());
+      for (size_t i = 0; i < res.requiredAllocationSize(); ++i) {
+        res.data()[i] = left.data()[i] + right.data()[i];
+      }
       break;
     case OpType::Sub:
-      for (size_t i = 0; i < res.requiredAllocationSize(); ++i)
-        res.data()[i] = left.data()[i];
-      res.sub(right);
+      assert(res.requiredAllocationSize() == left.requiredAllocationSize());
+      assert(res.requiredAllocationSize() == right.requiredAllocationSize());
+      for (size_t i = 0; i < res.requiredAllocationSize(); ++i) {
+        res.data()[i] = left.data()[i] - right.data()[i];
+      }
       break;
     case OpType::Multiply:
       res.fill(0.0);
@@ -275,8 +260,8 @@ public:
   }
 
   MatrixView getFinalView() {
-    return MatrixView(thread_scratchpad, stack[stack_idx].rows,
-                      stack[stack_idx].cols, NumNeighbors,
-                      stack[stack_idx].location);
+    auto &s = stack[stack_idx];
+    return MatrixView(thread_scratchpad + s.offset, s.rows, s.cols,
+                      NumNeighbors, s.location);
   }
 };

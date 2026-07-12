@@ -47,25 +47,3 @@ public:
     return {&face_node_indices[face_idx * NodesPerFace], NodesPerFace};
   }
 };
-
-Mesh createCleanTestMesh1D() {
-  Mesh mesh(1);
-
-  // 4 Nodes in 1D space
-  mesh.nodes = {{0.0}, {1.0}, {2.0}, {3.0}};
-
-  // 3 Cells -> Nodes mapping via clean API
-  mesh.cell_to_nodes.appendRow({0, 1}); // Cell 0
-  mesh.cell_to_nodes.appendRow({1, 2}); // Cell 1
-  mesh.cell_to_nodes.appendRow({2, 3}); // Cell 2
-
-  // 4 Faces (Each 1D face points directly to 1 node index)
-  mesh.face_node_indices = {0, 1, 2, 3};
-
-  // 3 Cells -> Faces mapping via clean API
-  mesh.cell_to_faces.appendRow({0, 1}); // Cell 0 bounded by face 0, 1
-  mesh.cell_to_faces.appendRow({1, 2}); // Cell 1 bounded by face 1, 2
-  mesh.cell_to_faces.appendRow({2, 3}); // Cell 2 bounded by face 2, 3
-
-  return mesh;
-}

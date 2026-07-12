@@ -47,10 +47,10 @@ int main() {
   // Cells -> Faces mapping
   mesh.cell_to_faces.appendRow({0, 1}); // Cell 0 bounded by face 0, 1
 
-  // 2. Define the PDE AST via Expressions: u + div(grad(u)) = 3
+  // 2. Define the PDE AST
   auto u = createUnknown(1, 2, FVMLocation::CellCenter);
-  auto m = mat(2, 2, {1.0, 0.0, 0.0, 1.0});
-  auto pde_system = u + div(grad(m * u)) - mat(2, 1, {1.0, 2.0});
+  auto m = matRows({{1.0, 0.0}, {0.0, -1.0}});
+  auto pde_system = u + div(grad(m * u)) - vec({1.0, 2.0});
 
   // 3. Compile/Flatten the AST expression down to RPN pipelines
   auto [global_data, rpn_pipeline] = pde_system.create();

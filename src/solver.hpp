@@ -27,6 +27,26 @@ public:
     peak_thread_stack_size = computeMaxTemporaryStorage(rpn_pipeline);
   }
 
+  MatrixView solveLocalCell(SolverContext &context,
+                            const std::vector<double> &global_data) {
+    for (size_t i = 0; i < rpn_pipeline.size(); ++i) {
+      const RPNNode &op = rpn_pipeline[i];
+
+      if (op.type == OpType::Variable)
+        context.handleVariable(op);
+      else if (op.type == OpType::Constant || op.type == OpType::Matrix) {
+        context.handleConstantOrMatrix(op, global_data);
+      } else if (op.type == OpType::Grad) {
+        context.handleGrad(op);
+      } else if (op.type == OpType::Div) {
+        context.handleDiv(op);
+      } else {
+        context.handleBinaryOperation(op);
+      }
+    }
+    return context.getFinalView();
+  }
+
   void solve(const std::vector<double> &global_data) {
     size_t num_cells = grid.numCells();
     // Allocation sizing uses maximum bounding tracks safely
@@ -40,23 +60,7 @@ public:
           &device_scratch_buffer[cell_id * peak_thread_stack_size *
                                  (NumNeighbors + 2) * (NumNeighbors + 1)],
           debug = (cell_id == 0));
-
-      for (size_t i = 0; i < rpn_pipeline.size(); ++i) {
-        const RPNNode &op = rpn_pipeline[i];
-
-        if (op.type == OpType::Variable)
-          context.handleVariable(op);
-        else if (op.type == OpType::Constant || op.type == OpType::Matrix) {
-          context.handleConstantOrMatrix(op, global_data);
-        } else if (op.type == OpType::Grad) {
-          context.handleGrad(op);
-        } else if (op.type == OpType::Div) {
-          context.handleDiv(op);
-        } else {
-          context.handleBinaryOperation(op);
-        }
-      }
-      auto final_view = context.getFinalView();
+      MatrixView final_view = solveLocalCell(context, global_data);
       std::cout << "--- Cell [" << cell_id
                 << "] Assembled Local Block System ---\n";
       printLocalSystem(final_view);
