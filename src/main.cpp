@@ -35,17 +35,7 @@ int main() {
   std::cout << "==================================================\n\n";
 
   // 1. Build a basic 1D regular line mesh (3 Cells, 4 Nodes/Faces)
-  Mesh mesh(1);
-  mesh.nodes = {{0.0}};
-
-  // Cells -> Nodes mapping
-  mesh.cell_to_nodes.appendRow({0, 1}); // Cell 0
-
-  // Faces -> Nodes mapping (In 1D, each face matches a node index)
-  mesh.face_node_indices = {0, 1};
-
-  // Cells -> Faces mapping
-  mesh.cell_to_faces.appendRow({0, 1}); // Cell 0 bounded by face 0, 1
+  Mesh mesh = createCartesianGrid({0}, {1}, {1});
 
   // 2. Define the PDE AST
   auto u = createUnknown(1, 2, FVMLocation::CellCenter);

@@ -5,15 +5,19 @@ file(GLOB_RECURSE sources ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
 
 file(GLOB_RECURSE tests ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp)
 
-add_executable(FlimFVM ${sources})
+add_library(FlimFVM ${sources})
 target_include_directories(FlimFVM PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_options(FlimFVM PUBLIC -Wall -Wextra -Werror -pedantic
                                       -std=c++20)
 
+add_executable(main main.cpp)
+target_link_libraries(main FlimFVM)
+
+find_package(Catch2 REQUIRED)
+
 add_executable(tests ${tests})
 target_include_directories(tests PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-find_package(Catch2 REQUIRED)
-target_link_libraries(tests PRIVATE Catch2::Catch2WithMain)
+target_link_libraries(tests PRIVATE Catch2::Catch2WithMain FlimFVM)
 
 include(CTest)
 include(Catch)

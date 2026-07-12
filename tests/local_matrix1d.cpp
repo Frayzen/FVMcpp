@@ -1,32 +1,11 @@
 #include "expression.hpp"
+#include "mesh.hpp"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include <cmath>
 #include <solver.hpp>
 
-Mesh create1DMesh() {
-  Mesh mesh(1);
-
-  mesh.nodes = {{0.0}, {1.0}, {2.0}, {3.0}};
-
-  // 3 Cells -> Nodes mapping via clean API
-  mesh.cell_to_nodes.appendRow({0, 1}); // Cell 0
-  mesh.cell_to_nodes.appendRow({1, 2}); // Cell 1
-  mesh.cell_to_nodes.appendRow({2, 3}); // Cell 2
-
-  // 4 Faces (Each 1D face points directly to 1 node index)
-  mesh.face_node_indices = {0, 1, 2, 3};
-
-  // 3 Cells -> Faces mapping via clean API
-  mesh.cell_to_faces.appendRow({0, 1}); // Cell 0 bounded by face 0, 1
-  mesh.cell_to_faces.appendRow({1, 2}); // Cell 1 bounded by face 1, 2
-  mesh.cell_to_faces.appendRow({2, 3}); // Cell 2 bounded by face 2, 3
-
-  return mesh;
-}
-
-static Mesh mesh = create1DMesh();
+static Mesh mesh = createCartesianGrid({0}, {3}, {3});
 
 struct StencilRes {
   double self = 0;
@@ -38,7 +17,8 @@ struct StencilRes {
 void checkRes(std::initializer_list<StencilRes> stencil_initializer,
               MatrixView final_view) {
   std::vector stencils(stencil_initializer);
-  REQUIRE(stencils.size() == final_view.getCols() * final_view.getRows());
+  REQUIRE(stencils.size() ==
+          static_cast<size_t>(final_view.getCols() * final_view.getRows()));
   int cur = 0;
   for (int i = 0; i < final_view.getRows(); i++) {
     for (int j = 0; j < final_view.getCols(); j++) {
@@ -61,7 +41,7 @@ void checkRes(std::initializer_list<StencilRes> stencil_initializer,
     auto [global_data, rpn_pipeline] = pde_system.create();                    \
     double data[1024];                                                         \
     FVMSolver solver(rpn_pipeline, mesh);                                      \
-    SolverContext context(2, 1, data);                                         \
+    LocalSolver context(mesh, 1, 1, data);                                     \
     MatrixView final_view = solver.solveLocalCell(context, global_data);       \
     checkRes(outputStencils, final_view);                                      \
   }

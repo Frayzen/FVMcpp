@@ -1,6 +1,7 @@
 #pragma once
 
 #include "matrix/matrix_view.hpp"
+#include "mesh.hpp"
 #include "rpn_node.hpp"
 #include "utils.hpp"
 #include <cassert>
@@ -11,7 +12,7 @@ struct StackDescriptor {
   FVMLocation location;
 };
 
-class SolverContext {
+class LocalSolver {
   int NumNeighbors;
   int Dim;
   int scratch_ptr;
@@ -19,14 +20,19 @@ class SolverContext {
   int stack_idx;
   double *thread_scratchpad;
   bool debug;
+  Mesh &mesh;
+  int node_id;
 
 public:
-  SolverContext(int num_neighbors, int dim, double *thread_scratchpad,
-                bool debug = false)
-      : NumNeighbors(num_neighbors), Dim(dim), scratch_ptr(0), stack(),
-        stack_idx(-1), thread_scratchpad(thread_scratchpad), debug(debug) {}
+  LocalSolver(Mesh &m, int node_id, int dim, double *thread_scratchpad,
+              bool debug = false)
+      : NumNeighbors(m.getCellFaces(node_id).size), Dim(dim), scratch_ptr(0),
+        stack(), stack_idx(-1), thread_scratchpad(thread_scratchpad),
+        debug(debug), mesh(m), node_id(node_id) {}
 
   void handleVariable(const RPNNode &op) {
+    (void)mesh;
+    (void)node_id;
     assert(op.type == OpType::Variable);
     stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, op.location};
     MatrixView var_view(thread_scratchpad + scratch_ptr, op.rows, op.cols,

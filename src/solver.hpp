@@ -1,7 +1,7 @@
 #pragma once
+#include "local_solver.hpp"
 #include "mesh.hpp"
 #include "rpn_node.hpp"
-#include "solver_context.hpp"
 #include "stack_estimator.hpp"
 #include "utils.hpp"
 #include <cassert>
@@ -11,7 +11,7 @@
 class FVMSolver {
 private:
   std::vector<RPNNode> rpn_pipeline;
-  Mesh grid;
+  Mesh mesh;
   size_t peak_thread_stack_size;
 
   const int NumNeighbors;
@@ -21,13 +21,13 @@ private:
 
 public:
   FVMSolver(std::vector<RPNNode> rpn, Mesh m)
-      : rpn_pipeline(std::move(rpn)), grid(std::move(m)),
+      : rpn_pipeline(std::move(rpn)), mesh(std::move(m)),
         peak_thread_stack_size(computeMaxTemporaryStorage(rpn_pipeline)),
         NumNeighbors(m.Dim * 2), Dim(m.Dim), debug(false) {
     peak_thread_stack_size = computeMaxTemporaryStorage(rpn_pipeline);
   }
 
-  MatrixView solveLocalCell(SolverContext &context,
+  MatrixView solveLocalCell(LocalSolver &context,
                             const std::vector<double> &global_data) {
     for (size_t i = 0; i < rpn_pipeline.size(); ++i) {
       const RPNNode &op = rpn_pipeline[i];
@@ -48,15 +48,15 @@ public:
   }
 
   void solve(const std::vector<double> &global_data) {
-    size_t num_cells = grid.numCells();
+    size_t num_cells = mesh.numCells();
     // Allocation sizing uses maximum bounding tracks safely
     size_t total_allocation_size = peak_thread_stack_size * num_cells *
                                    (NumNeighbors + 2) * (NumNeighbors + 1);
     std::vector<double> device_scratch_buffer(total_allocation_size, 0.0);
 
     for (size_t cell_id = 0; cell_id < num_cells; ++cell_id) {
-      SolverContext context(
-          NumNeighbors, Dim,
+      LocalSolver context(
+          mesh, cell_id, Dim,
           &device_scratch_buffer[cell_id * peak_thread_stack_size *
                                  (NumNeighbors + 2) * (NumNeighbors + 1)],
           debug = (cell_id == 0));

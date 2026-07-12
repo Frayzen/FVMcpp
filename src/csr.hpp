@@ -1,6 +1,12 @@
 #pragma once
 #include <vector>
 
+// Raw pointers + size structure for localized/GPU iteration bounds
+struct RowView {
+  const size_t *data;
+  size_t size;
+};
+
 class CSR {
 public:
   std::vector<size_t> offsets;
@@ -17,12 +23,6 @@ public:
 
   // Number of elements/rows stored inside this structure
   size_t size() const { return offsets.empty() ? 0 : offsets.size() - 1; }
-
-  // Raw pointers + size structure for localized/GPU iteration bounds
-  struct RowView {
-    const size_t *data;
-    size_t size;
-  };
 
   // Safely fetch a specific row slice
   RowView getRow(size_t row_idx) const {
