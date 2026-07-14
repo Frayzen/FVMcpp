@@ -37,11 +37,17 @@ int main() {
   std::vector<double> from = {0.0, 0.0};
   std::vector<double> to = {3.0, 2.0};
   std::vector<int> amountCells = {3, 2}; // 3x2 cells (dx=1.0, dy=1.0)
-
+                                         //
   Mesh mesh = createCartesianGrid(from, to, amountCells);
 
+  std::cout << mesh.topology << std::endl;
+
   for (double vol : mesh.cellVolumes()) {
-    std::cout << vol << std::endl;
+    std::cout << "VOLUME " << vol << std::endl;
+  }
+
+  for (double vol : mesh.faceSurfaces()) {
+    std::cout << "FAEC SURF " << vol << std::endl;
   }
 
   // // 2. Define the PDE AST
@@ -53,11 +59,12 @@ int main() {
   // auto [global_data, rpn_pipeline] = pde_system.create();
   // printRpn(rpn_pipeline, global_data);
 
-  // // 4. Initialize and launch the FVM Single-Pass Coefficient tracking Solver
-  // FVMSolver solver(rpn_pipeline, mesh);
+  // // 4. Initialize and launch the FVM Single-Pass Coefficient tracking
+  // Solver FVMSolver solver(rpn_pipeline, mesh);
 
   // // This executes your parallel cell thread loops, processes the custom
-  // // operations, and will run your custom print statements at the end of the
+  // // operations, and will run your custom print statements at the end of
+  // the
   // // loop block.
   // solver.solve(global_data);
 

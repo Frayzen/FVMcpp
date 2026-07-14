@@ -21,6 +21,7 @@ public:
 
   Mesh(Geometry geometry, Topology topology)
       : geometry(geometry), topology(topology) {
+    assert(topology.isBuilt());
     assert(geometry.nodes.size() >= topology.numNodes());
   }
 

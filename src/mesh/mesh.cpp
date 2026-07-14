@@ -1,7 +1,9 @@
 #include "mesh/mesh.hpp"
 #include "mesh/item_id.hpp"
 #include "mesh/topology.hpp"
+#include <algorithm>
 #include <iostream>
+#include <map>
 #include <memory>
 
 const CellValue<double> Mesh::cellVolumes() {
@@ -19,7 +21,8 @@ const FaceValue<double> Mesh::faceSurfaces() {
     return *m_face_surface;
   m_face_surface = std::make_shared<FaceValue<double>>(topology.numFaces());
   for (FaceId faceId = 0; faceId < topology.numFaces(); faceId++) {
-    (*m_face_surface)[faceId] = _computeVolume(topology.getFaceNodes(faceId));
+    (*m_face_surface)[faceId] =
+        _computeVolume(topology.getUnorderedFaceNodes(faceId));
   }
   return *m_face_surface;
 };
@@ -28,7 +31,11 @@ double Mesh::_computeVolume(ItemArray<NodeId> nodes) const {
   double res = 0.0;
   switch (geometry.dimension) {
   case Dimension::one:
-    res = std::abs(geometry[nodes[0]].x() - geometry[nodes[1]].x());
+    assert(nodes.size <= 2);
+    if (nodes.size == 1)
+      res = 1.0;
+    else
+      res = std::abs(geometry[nodes[0]].x() - geometry[nodes[1]].x());
     break;
   case Dimension::two: {
     for (size_t i = 0; i < nodes.size; ++i) {
@@ -40,7 +47,7 @@ double Mesh::_computeVolume(ItemArray<NodeId> nodes) const {
     break;
   }
   default:
-    assert(false && "thid dimension unsupported for now");
+    assert(false && "dimension unsupported for now");
     break;
   }
   return res;
@@ -59,143 +66,110 @@ Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
   }
   geometry.nodes.resize(totalNodes, std::vector<double>(dim));
 
-  Topology topology(geometry.dimension, totalNodes);
+  Topology topology(dim, totalNodes);
 
-  // Helper to convert multi-dimensional node index to flat index
-  auto getNodeIndex = [&](const std::vector<int> &coords) {
+  for (size_t node = 0; node < totalNodes; node++) {
+    size_t remainingIndex = node;
+
+    for (int d = static_cast<int>(dim) - 1; d >= 0; --d) {
+      int nodeGridIdx = remainingIndex % amountNodes[d];
+      remainingIndex /= amountNodes[d];
+
+      double fraction = static_cast<double>(nodeGridIdx) / amountCells[d];
+      geometry.nodes[node][d] = from[d] + fraction * (to[d] - from[d]);
+    }
+  }
+
+  auto getFlatNodeIndex = [](const std::vector<int> &coords,
+                             const std::vector<int> &amountNodes) -> NodeId {
     size_t idx = 0;
     size_t stride = 1;
-    for (char d = 0; d < dim; ++d) {
+    for (int d = static_cast<int>(coords.size()) - 1; d >= 0; --d) {
       idx += coords[d] * stride;
       stride *= amountNodes[d];
     }
-    return idx;
+    return static_cast<NodeId>(idx);
   };
 
-  // Fill node coordinates
-  std::vector<int> currentCoords(dim, 0);
-  for (size_t i = 0; i < totalNodes; ++i) {
-    for (char d = 0; d < dim; ++d) {
-      double delta = (to[d] - from[d]) / amountCells[d];
-      geometry.nodes[i][d] = from[d] + currentCoords[d] * delta;
+  std::map<std::vector<NodeId>, FaceId> uniqueFaces;
+
+  auto getOrCreateFace = [&](const std::vector<NodeId> &faceNodes) -> FaceId {
+    std::vector<NodeId> key = faceNodes;
+    std::sort(key.begin(), key.end());
+
+    auto it = uniqueFaces.find(key);
+    if (it != uniqueFaces.end()) {
+      return it->second;
     }
-    // Increment multi-dimensional index
-    for (char d = 0; d < dim; ++d) {
-      currentCoords[d]++;
-      if (currentCoords[d] < amountNodes[d])
-        break;
-      currentCoords[d] = 0;
+
+    FaceId newFaceId = static_cast<FaceId>(topology.face_to_nodes.size());
+    topology.face_to_nodes.appendRow(faceNodes);
+    uniqueFaces[key] = newFaceId;
+    return newFaceId;
+  };
+
+  if (dim == Dimension::one) {
+    int nx = amountCells[0];
+    for (int i = 0; i < nx; ++i) {
+      NodeId n0 = getFlatNodeIndex({i}, amountNodes);
+      NodeId n1 = getFlatNodeIndex({i + 1}, amountNodes);
+
+      FaceId f0 = getOrCreateFace({n0});
+      FaceId f1 = getOrCreateFace({n1});
+
+      topology.cell_to_faces.appendRow({f0, f1});
     }
-  }
+  } else if (dim == Dimension::two) {
+    int nx = amountCells[0];
+    int ny = amountCells[1];
 
-  // 2. Define Faces and track them
-  // Face tracking keys: We categorize faces by their normal direction
-  // (dimension 'd') and their lowest multi-dimensional node grid coordinate.
-  size_t totalCells = 1;
-  for (char d = 0; d < dim; ++d)
-    totalCells *= amountCells[d];
+    for (int i = 0; i < nx; ++i) {
+      for (int j = 0; j < ny; ++j) {
+        NodeId n00 = getFlatNodeIndex({i, j}, amountNodes);
+        NodeId n10 = getFlatNodeIndex({i + 1, j}, amountNodes);
+        NodeId n11 = getFlatNodeIndex({i + 1, j + 1}, amountNodes);
+        NodeId n01 = getFlatNodeIndex({i, j + 1}, amountNodes);
 
-  // Temporary layout to map structured grid faces to a unique global face ID
-  // face_ids[d][flat_grid_coord]
-  std::vector<std::vector<size_t>> face_ids(dim);
-  size_t face_counter = 0;
+        FaceId f_bottom = getOrCreateFace({n00, n10});
+        FaceId f_right = getOrCreateFace({n10, n11});
+        FaceId f_top = getOrCreateFace({n11, n01});
+        FaceId f_left = getOrCreateFace({n01, n00});
 
-  for (char d = 0; d < dim; ++d) {
-    std::vector<int> face_counts = amountCells;
-    face_counts[d] = amountNodes[d]; // One extra face layer along dimension d
-
-    size_t local_face_count = 1;
-    for (int c : face_counts)
-      local_face_count *= c;
-    face_ids[d].resize(local_face_count);
-
-    auto getFaceGridIndex = [&](const std::vector<int> &coords) {
-      size_t idx = 0;
-      size_t stride = 1;
-      for (char i = 0; i < dim; ++i) {
-        idx += coords[i] * stride;
-        stride *= face_counts[i];
-      }
-      return idx;
-    };
-
-    std::vector<int> f_coord(dim, 0);
-    for (size_t i = 0; i < local_face_count; ++i) {
-      face_ids[d][getFaceGridIndex(f_coord)] = face_counter++;
-
-      // Build face_to_nodes directly here
-      std::vector<NodeId> f_nodes;
-      if (dim == 1) {
-        f_nodes.push_back(getNodeIndex(f_coord));
-      } else if (dim == 2) {
-        int perp_d = (d + 1) % 2;
-        std::vector<int> n_coord = f_coord;
-        f_nodes.push_back(getNodeIndex(n_coord));
-        n_coord[perp_d]++;
-        f_nodes.push_back(getNodeIndex(n_coord));
-      } else if (dim == 3) {
-        int d1 = (d + 1) % 3;
-        int d2 = (d + 2) % 3;
-        std::vector<int> n = f_coord;
-        f_nodes.push_back(getNodeIndex(n));
-        n[d1]++;
-        f_nodes.push_back(getNodeIndex(n));
-        n[d2]++;
-        f_nodes.push_back(getNodeIndex(n));
-        n[d1]--;
-        f_nodes.push_back(getNodeIndex(n));
-      }
-      topology.face_to_nodes.appendRow(f_nodes);
-
-      // Increment face coordinate loop
-      for (char j = 0; j < dim; ++j) {
-        f_coord[j]++;
-        if (f_coord[j] < face_counts[j])
-          break;
-        f_coord[j] = 0;
+        topology.cell_to_faces.appendRow({f_bottom, f_right, f_top, f_left});
       }
     }
-  }
+  } else if (dim == Dimension::three) {
+    int nx = amountCells[0];
+    int ny = amountCells[1];
+    int nz = amountCells[2];
 
-  std::vector<int> c_coord(dim, 0);
-  for (size_t i = 0; i < totalCells; ++i) {
-    std::vector<FaceId> cell_faces;
+    for (int i = 0; i < nx; ++i) {
+      for (int j = 0; j < ny; ++j) {
+        for (int k = 0; k < nz; ++k) {
+          NodeId n000 = getFlatNodeIndex({i, j, k}, amountNodes);
+          NodeId n100 = getFlatNodeIndex({i + 1, j, k}, amountNodes);
+          NodeId n110 = getFlatNodeIndex({i + 1, j + 1, k}, amountNodes);
+          NodeId n010 = getFlatNodeIndex({i, j + 1, k}, amountNodes);
+          NodeId n001 = getFlatNodeIndex({i, j, k + 1}, amountNodes);
+          NodeId n101 = getFlatNodeIndex({i + 1, j, k + 1}, amountNodes);
+          NodeId n111 = getFlatNodeIndex({i + 1, j + 1, k + 1}, amountNodes);
+          NodeId n011 = getFlatNodeIndex({i, j + 1, k + 1}, amountNodes);
 
-    // Every cell is bound by 2 * dim faces
-    for (char d = 0; d < dim; ++d) {
-      std::vector<int> face_counts = amountCells;
-      face_counts[d] = amountNodes[d];
+          FaceId f_bottom = getOrCreateFace({n000, n010, n110, n100});
+          FaceId f_top = getOrCreateFace({n001, n101, n111, n011});
+          FaceId f_front = getOrCreateFace({n000, n100, n101, n001});
+          FaceId f_back = getOrCreateFace({n010, n011, n111, n110});
+          FaceId f_left = getOrCreateFace({n000, n001, n011, n010});
+          FaceId f_right = getOrCreateFace({n100, n110, n111, n101});
 
-      auto getFaceGridIndex = [&](const std::vector<int> &coords) {
-        size_t idx = 0;
-        size_t stride = 1;
-        for (char j = 0; j < dim; ++j) {
-          idx += coords[j] * stride;
-          stride *= face_counts[j];
+          topology.cell_to_faces.appendRow(
+              {f_bottom, f_top, f_front, f_back, f_left, f_right});
         }
-        return idx;
-      };
-
-      // Left/Bottom/Back face (same coordinate index as cell)
-      std::vector<int> lower_f = c_coord;
-      cell_faces.push_back(face_ids[d][getFaceGridIndex(lower_f)]);
-
-      // Right/Top/Front face (coordinate index + 1 in dimension d)
-      std::vector<int> upper_f = c_coord;
-      upper_f[d]++;
-      cell_faces.push_back(face_ids[d][getFaceGridIndex(upper_f)]);
-    }
-
-    topology.cell_to_faces.appendRow(cell_faces);
-
-    // Increment cell coordinate loop
-    for (char d = 0; d < dim; ++d) {
-      c_coord[d]++;
-      if (c_coord[d] < amountCells[d])
-        break;
-      c_coord[d] = 0;
+      }
     }
   }
+
+  topology.build();
 
   return Mesh(geometry, topology);
 }

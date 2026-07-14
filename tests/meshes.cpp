@@ -45,7 +45,7 @@ TEST_CASE("Mesh generation - 1D Grid", "[Mesh Generations]") {
     }
     // Each face points to exactly 1 node in 1D
     for (FaceId i = 0; i < topo.numFaces(); ++i) {
-      auto nodes = topo.getFaceNodes(i);
+      auto nodes = topo.getUnorderedFaceNodes(i);
       REQUIRE(nodes.size == 1);
     }
   }
@@ -84,7 +84,7 @@ TEST_CASE("Mesh generation - 2D Grid", "[Mesh Generations]") {
 
     // Every 2D face is a line segment bound by 2 nodes
     for (FaceId i = 0; i < topo.numFaces(); ++i) {
-      auto nodes = topo.getFaceNodes(i);
+      auto nodes = topo.getUnorderedFaceNodes(i);
       REQUIRE(nodes.size == 2);
     }
   }
@@ -121,7 +121,7 @@ TEST_CASE("Mesh generation - 3D Grid", "[Mesh Generations]") {
 
     // Every 3D face is a quad bound by 4 nodes
     for (FaceId i = 0; i < topo.numFaces(); ++i) {
-      auto nodes = topo.getFaceNodes(i);
+      auto nodes = topo.getUnorderedFaceNodes(i);
       REQUIRE(nodes.size == 4);
     }
   }
