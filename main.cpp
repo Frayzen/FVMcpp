@@ -4,7 +4,7 @@
 
 // Include your custom header files
 #include "expression.hpp"
-#include "mesh.hpp"
+#include "mesh/mesh.hpp"
 #include "rpn_node.hpp"
 #include "solver.hpp"
 
@@ -34,36 +34,34 @@ int main() {
   std::cout << "   FVM Parallel Expression Solver Test Execution   \n";
   std::cout << "==================================================\n\n";
 
-  // 1. Build a basic 1D regular line mesh (3 Cells, 4 Nodes/Faces)
-  Mesh mesh(1);
-  mesh.nodes = {{0.0}};
+  std::vector<double> from = {0.0, 0.0};
+  std::vector<double> to = {3.0, 2.0};
+  std::vector<int> amountCells = {3, 2}; // 3x2 cells (dx=1.0, dy=1.0)
 
-  // Cells -> Nodes mapping
-  mesh.cell_to_nodes.appendRow({0, 1}); // Cell 0
+  Mesh mesh = createCartesianGrid(from, to, amountCells);
 
-  // Faces -> Nodes mapping (In 1D, each face matches a node index)
-  mesh.face_node_indices = {0, 1};
+  for (double vol : mesh.cellVolumes()) {
+    std::cout << vol << std::endl;
+  }
 
-  // Cells -> Faces mapping
-  mesh.cell_to_faces.appendRow({0, 1}); // Cell 0 bounded by face 0, 1
+  // // 2. Define the PDE AST
+  // auto u = createUnknown(1, 2, FVMLocation::CellCenter);
+  // auto m = matRows({{1.0, 0.0}, {0.0, -1.0}});
+  // auto pde_system = u + div(grad(m * u)) - vec({1.0, 2.0});
 
-  // 2. Define the PDE AST
-  auto u = createUnknown(1, 2, FVMLocation::CellCenter);
-  auto m = matRows({{1.0, 0.0}, {0.0, -1.0}});
-  auto pde_system = u + div(grad(m * u)) - vec({1.0, 2.0});
+  // // 3. Compile/Flatten the AST expression down to RPN pipelines
+  // auto [global_data, rpn_pipeline] = pde_system.create();
+  // printRpn(rpn_pipeline, global_data);
 
-  // 3. Compile/Flatten the AST expression down to RPN pipelines
-  auto [global_data, rpn_pipeline] = pde_system.create();
-  printRpn(rpn_pipeline, global_data);
+  // // 4. Initialize and launch the FVM Single-Pass Coefficient tracking Solver
+  // FVMSolver solver(rpn_pipeline, mesh);
 
-  // 4. Initialize and launch the FVM Single-Pass Coefficient tracking Solver
-  FVMSolver solver(rpn_pipeline, mesh);
+  // // This executes your parallel cell thread loops, processes the custom
+  // // operations, and will run your custom print statements at the end of the
+  // // loop block.
+  // solver.solve(global_data);
 
-  // This executes your parallel cell thread loops, processes the custom
-  // operations, and will run your custom print statements at the end of the
-  // loop block.
-  solver.solve(global_data);
-
-  std::cout << "[Main] Pipeline test sequence run terminated successfully.\n";
+  // std::cout << "[Main] Pipeline test sequence run terminated
+  // successfully.\n";
   return 0;
 }

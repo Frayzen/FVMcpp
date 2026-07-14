@@ -1,28 +1,71 @@
-#include "mesh.hpp"
+#include "mesh/mesh.hpp"
+#include "mesh/item_id.hpp"
+#include "mesh/topology.hpp"
+#include <iostream>
+#include <memory>
+
+const CellValue<double> Mesh::cellVolumes() {
+  if (m_cell_volumes)
+    return *m_cell_volumes;
+  m_cell_volumes = std::make_shared<CellValue<double>>(topology.numCells());
+  for (CellId cellId = 0; cellId < topology.numCells(); cellId++) {
+    (*m_cell_volumes)[cellId] = _computeVolume(topology.getCellNodes(cellId));
+  }
+  return *m_cell_volumes;
+};
+
+const FaceValue<double> Mesh::faceSurfaces() {
+  if (m_face_surface)
+    return *m_face_surface;
+  m_face_surface = std::make_shared<FaceValue<double>>(topology.numFaces());
+  for (FaceId faceId = 0; faceId < topology.numFaces(); faceId++) {
+    (*m_face_surface)[faceId] = _computeVolume(topology.getFaceNodes(faceId));
+  }
+  return *m_face_surface;
+};
+
+double Mesh::_computeVolume(ItemArray<NodeId> nodes) const {
+  double res = 0.0;
+  switch (geometry.dimension) {
+  case Dimension::one:
+    res = std::abs(geometry[nodes[0]].x() - geometry[nodes[1]].x());
+    break;
+  case Dimension::two: {
+    for (size_t i = 0; i < nodes.size; ++i) {
+      const auto &v1 = geometry[nodes[i]];
+      const auto &v2 = geometry[nodes[(i + 1) % nodes.size]];
+      res += (v1.x() * v2.y() - v2.x() * v1.y());
+    }
+    res = std::abs(res) * 0.5;
+    break;
+  }
+  default:
+    assert(false && "thid dimension unsupported for now");
+    break;
+  }
+  return res;
+}
 
 Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
                          std::vector<int> amountCells) {
-  size_t dim = amountCells.size();
-  assert(dim >= 1 && dim <= 3);
-  assert(from.size() == dim && to.size() == dim);
+  Geometry geometry(toDimension(amountCells.size()));
 
-  Mesh mesh(dim);
-
-  // 1. Generate Nodes
+  Dimension dim = geometry.dimension;
   std::vector<int> amountNodes(dim);
   size_t totalNodes = 1;
-  for (size_t d = 0; d < dim; ++d) {
+  for (char d = 0; d < dim; ++d) {
     amountNodes[d] = amountCells[d] + 1;
     totalNodes *= amountNodes[d];
   }
+  geometry.nodes.resize(totalNodes, std::vector<double>(dim));
 
-  mesh.nodes.resize(totalNodes, std::vector<double>(dim));
+  Topology topology(geometry.dimension, totalNodes);
 
   // Helper to convert multi-dimensional node index to flat index
   auto getNodeIndex = [&](const std::vector<int> &coords) {
     size_t idx = 0;
     size_t stride = 1;
-    for (size_t d = 0; d < dim; ++d) {
+    for (char d = 0; d < dim; ++d) {
       idx += coords[d] * stride;
       stride *= amountNodes[d];
     }
@@ -32,12 +75,12 @@ Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
   // Fill node coordinates
   std::vector<int> currentCoords(dim, 0);
   for (size_t i = 0; i < totalNodes; ++i) {
-    for (size_t d = 0; d < dim; ++d) {
+    for (char d = 0; d < dim; ++d) {
       double delta = (to[d] - from[d]) / amountCells[d];
-      mesh.nodes[i][d] = from[d] + currentCoords[d] * delta;
+      geometry.nodes[i][d] = from[d] + currentCoords[d] * delta;
     }
     // Increment multi-dimensional index
-    for (size_t d = 0; d < dim; ++d) {
+    for (char d = 0; d < dim; ++d) {
       currentCoords[d]++;
       if (currentCoords[d] < amountNodes[d])
         break;
@@ -45,19 +88,11 @@ Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
     }
   }
 
-  // Calculate element metrics (dx, dy, dz)
-  std::vector<double> dV(dim);
-  double cellVol = 1.0;
-  for (size_t d = 0; d < dim; ++d) {
-    dV[d] = (to[d] - from[d]) / amountCells[d];
-    cellVol *= dV[d];
-  }
-
   // 2. Define Faces and track them
   // Face tracking keys: We categorize faces by their normal direction
   // (dimension 'd') and their lowest multi-dimensional node grid coordinate.
   size_t totalCells = 1;
-  for (size_t d = 0; d < dim; ++d)
+  for (char d = 0; d < dim; ++d)
     totalCells *= amountCells[d];
 
   // Temporary layout to map structured grid faces to a unique global face ID
@@ -65,7 +100,7 @@ Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
   std::vector<std::vector<size_t>> face_ids(dim);
   size_t face_counter = 0;
 
-  for (size_t d = 0; d < dim; ++d) {
+  for (char d = 0; d < dim; ++d) {
     std::vector<int> face_counts = amountCells;
     face_counts[d] = amountNodes[d]; // One extra face layer along dimension d
 
@@ -77,7 +112,7 @@ Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
     auto getFaceGridIndex = [&](const std::vector<int> &coords) {
       size_t idx = 0;
       size_t stride = 1;
-      for (size_t i = 0; i < dim; ++i) {
+      for (char i = 0; i < dim; ++i) {
         idx += coords[i] * stride;
         stride *= face_counts[i];
       }
@@ -89,7 +124,7 @@ Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
       face_ids[d][getFaceGridIndex(f_coord)] = face_counter++;
 
       // Build face_to_nodes directly here
-      std::vector<size_t> f_nodes;
+      std::vector<NodeId> f_nodes;
       if (dim == 1) {
         f_nodes.push_back(getNodeIndex(f_coord));
       } else if (dim == 2) {
@@ -110,18 +145,10 @@ Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
         n[d1]--;
         f_nodes.push_back(getNodeIndex(n));
       }
-      mesh.face_to_nodes.appendRow(f_nodes);
-
-      // Compute Face Volumes (Lengths/Areas)
-      double f_vol = 1.0;
-      for (size_t j = 0; j < dim; ++j) {
-        if (j != d)
-          f_vol *= dV[j];
-      }
-      mesh.face_volume.push_back(f_vol);
+      topology.face_to_nodes.appendRow(f_nodes);
 
       // Increment face coordinate loop
-      for (size_t j = 0; j < dim; ++j) {
+      for (char j = 0; j < dim; ++j) {
         f_coord[j]++;
         if (f_coord[j] < face_counts[j])
           break;
@@ -130,22 +157,19 @@ Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
     }
   }
 
-  // 3. Build cell_to_faces Mapping
-  mesh.cell_volume.resize(totalCells, cellVol);
-
   std::vector<int> c_coord(dim, 0);
   for (size_t i = 0; i < totalCells; ++i) {
-    std::vector<size_t> cell_faces;
+    std::vector<FaceId> cell_faces;
 
     // Every cell is bound by 2 * dim faces
-    for (size_t d = 0; d < dim; ++d) {
+    for (char d = 0; d < dim; ++d) {
       std::vector<int> face_counts = amountCells;
       face_counts[d] = amountNodes[d];
 
       auto getFaceGridIndex = [&](const std::vector<int> &coords) {
         size_t idx = 0;
         size_t stride = 1;
-        for (size_t j = 0; j < dim; ++j) {
+        for (char j = 0; j < dim; ++j) {
           idx += coords[j] * stride;
           stride *= face_counts[j];
         }
@@ -162,10 +186,10 @@ Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
       cell_faces.push_back(face_ids[d][getFaceGridIndex(upper_f)]);
     }
 
-    mesh.cell_to_faces.appendRow(cell_faces);
+    topology.cell_to_faces.appendRow(cell_faces);
 
     // Increment cell coordinate loop
-    for (size_t d = 0; d < dim; ++d) {
+    for (char d = 0; d < dim; ++d) {
       c_coord[d]++;
       if (c_coord[d] < amountCells[d])
         break;
@@ -173,5 +197,5 @@ Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
     }
   }
 
-  return mesh;
+  return Mesh(geometry, topology);
 }

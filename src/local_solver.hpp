@@ -1,7 +1,8 @@
 #pragma once
 
 #include "matrix/matrix_view.hpp"
-#include "mesh.hpp"
+#include "mesh/item_id.hpp"
+#include "mesh/mesh.hpp"
 #include "rpn_node.hpp"
 #include "utils.hpp"
 #include <cassert>
@@ -21,18 +22,19 @@ class LocalSolver {
   double *thread_scratchpad;
   bool debug;
   Mesh &mesh;
-  int node_id;
+  CellId cellId;
 
 public:
-  LocalSolver(Mesh &m, int node_id, int dim, double *thread_scratchpad,
+  LocalSolver(Mesh &m, CellId cellId, int dim, double *thread_scratchpad,
               bool debug = false)
-      : NumNeighbors(m.getCellFaces(node_id).size), Dim(dim), scratch_ptr(0),
-        stack(), stack_idx(-1), thread_scratchpad(thread_scratchpad),
-        debug(debug), mesh(m), node_id(node_id) {}
+      : NumNeighbors(m.topology.getCellFaces(cellId).size), Dim(dim),
+        scratch_ptr(0), stack(), stack_idx(-1),
+        thread_scratchpad(thread_scratchpad), debug(debug), mesh(m),
+        cellId(cellId) {}
 
   void handleVariable(const RPNNode &op) {
     (void)mesh;
-    (void)node_id;
+    (void)cellId;
     assert(op.type == OpType::Variable);
     stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, op.location};
     MatrixView var_view(thread_scratchpad + scratch_ptr, op.rows, op.cols,

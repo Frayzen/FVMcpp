@@ -1,6 +1,6 @@
 #pragma once
 #include "local_solver.hpp"
-#include "mesh.hpp"
+#include "mesh/mesh.hpp"
 #include "rpn_node.hpp"
 #include "stack_estimator.hpp"
 #include "utils.hpp"
@@ -23,7 +23,8 @@ public:
   FVMSolver(std::vector<RPNNode> rpn, Mesh m)
       : rpn_pipeline(std::move(rpn)), mesh(std::move(m)),
         peak_thread_stack_size(computeMaxTemporaryStorage(rpn_pipeline)),
-        NumNeighbors(m.Dim * 2), Dim(m.Dim), debug(false) {
+        NumNeighbors(m.geometry.dimension * 2), Dim(m.geometry.dimension),
+        debug(false) {
     peak_thread_stack_size = computeMaxTemporaryStorage(rpn_pipeline);
   }
 
@@ -48,7 +49,7 @@ public:
   }
 
   void solve(const std::vector<double> &global_data) {
-    size_t num_cells = mesh.numCells();
+    size_t num_cells = mesh.topology.numCells();
     // Allocation sizing uses maximum bounding tracks safely
     size_t total_allocation_size = peak_thread_stack_size * num_cells *
                                    (NumNeighbors + 2) * (NumNeighbors + 1);

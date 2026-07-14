@@ -1,5 +1,5 @@
 #include "expression.hpp"
-#include "mesh.hpp"
+#include "mesh/mesh.hpp"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 

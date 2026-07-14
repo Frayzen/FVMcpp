@@ -1,0 +1,66 @@
+#pragma once
+
+#include <cstdint>
+enum class ItemType {
+  node = 0,
+  edge = 1,
+  face = 2,
+  cell = 3,
+};
+
+template <ItemType item_type> class ItemIdT {
+public:
+  using base_type = uint32_t;
+
+private:
+  base_type m_id;
+
+public:
+  constexpr operator const base_type &() const { return m_id; }
+
+  constexpr ItemIdT operator++(int) { return ItemIdT{m_id++}; }
+
+  constexpr ItemIdT &operator++() {
+    ++m_id;
+    return *this;
+  }
+
+  constexpr ItemIdT &operator=(base_type id) {
+    m_id = id;
+    return *this;
+  }
+
+  constexpr ItemIdT &operator=(const ItemIdT &) = default;
+
+  constexpr ItemIdT &operator=(ItemIdT &&) = default;
+
+  constexpr ItemIdT(base_type id) : m_id{id} {}
+
+  constexpr ItemIdT(const ItemIdT &) = default;
+
+  constexpr ItemIdT(ItemIdT &&) = default;
+
+  constexpr ItemIdT() = default;
+
+  ~ItemIdT() = default;
+
+  template <ItemType other_item_type>
+  ItemIdT(const ItemIdT<other_item_type> &) {
+    static_assert(other_item_type == item_type, "wrong type of item");
+  }
+
+  template <ItemType other_item_type>
+  ItemIdT &operator=(const ItemIdT<other_item_type> &) {
+    static_assert(other_item_type == item_type, "wrong type of item");
+  }
+
+  template <ItemType other_item_type>
+  ItemIdT &operator=(ItemIdT<other_item_type> &&) {
+    static_assert(other_item_type == item_type, "wrong type of item");
+  }
+};
+
+using NodeId = ItemIdT<ItemType::node>;
+using EdgeId = ItemIdT<ItemType::edge>;
+using FaceId = ItemIdT<ItemType::face>;
+using CellId = ItemIdT<ItemType::cell>;
