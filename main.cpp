@@ -34,41 +34,29 @@ int main() {
   std::cout << "   FVM Parallel Expression Solver Test Execution   \n";
   std::cout << "==================================================\n\n";
 
-  std::vector<double> from = {0.0, 0.0};
-  std::vector<double> to = {3.0, 2.0};
-  std::vector<int> amountCells = {3, 2}; // 3x2 cells (dx=1.0, dy=1.0)
-                                         //
+  std::vector<double> from = {0.0};
+  std::vector<double> to = {3.0};
+  std::vector<int> amountCells = {3};
+
   Mesh mesh = createCartesianGrid(from, to, amountCells);
 
-  std::cout << mesh.topology << std::endl;
+  // 2. Define the PDE AST
+  auto u = createUnknown(1, 2, FVMLocation::CellCenter);
+  auto m = matRows({{1.0, 0.0}, {0.0, -1.0}});
+  auto pde_system = u + div(grad(m * u)) - vec({1.0, 2.0});
 
-  for (double vol : mesh.cellVolumes()) {
-    std::cout << "VOLUME " << vol << std::endl;
-  }
-
-  for (double vol : mesh.faceSurfaces()) {
-    std::cout << "FACE SURF " << vol << std::endl;
-  }
-
-  // // 2. Define the PDE AST
-  // auto u = createUnknown(1, 2, FVMLocation::CellCenter);
-  // auto m = matRows({{1.0, 0.0}, {0.0, -1.0}});
-  // auto pde_system = u + div(grad(m * u)) - vec({1.0, 2.0});
-
-  // // 3. Compile/Flatten the AST expression down to RPN pipelines
-  // auto [global_data, rpn_pipeline] = pde_system.create();
+  // 3. Compile/Flatten the AST expression down to RPN pipelines
+  auto [global_data, rpn_pipeline] = pde_system.create();
   // printRpn(rpn_pipeline, global_data);
 
-  // // 4. Initialize and launch the FVM Single-Pass Coefficient tracking
-  // Solver FVMSolver solver(rpn_pipeline, mesh);
+  // 4. Initialize and launch the FVM Single-Pass Coefficient tracking Solver
+  FVMSolver solver(rpn_pipeline, mesh);
 
-  // // This executes your parallel cell thread loops, processes the custom
-  // // operations, and will run your custom print statements at the end of
-  // the
-  // // loop block.
-  // solver.solve(global_data);
+  // This executes your parallel cell thread loops, processes the custom
+  // operations, and will run your custom print statements at the end of
+  // the loop block.
+  solver.solve(global_data);
 
-  // std::cout << "[Main] Pipeline test sequence run terminated
-  // successfully.\n";
+  std::cout << "[Main] Pipeline test sequence run terminated successfully.\n ";
   return 0;
 }

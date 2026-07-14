@@ -1,7 +1,6 @@
 #pragma once
 #include "mesh/item_id.hpp"
 #include "utils/ordered_iterator.hpp"
-#include <ranges>
 #include <vector>
 
 template <typename DataType> class ItemArray {

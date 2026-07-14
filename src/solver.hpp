@@ -60,7 +60,7 @@ public:
           mesh, cell_id, Dim,
           &device_scratch_buffer[cell_id * peak_thread_stack_size *
                                  (NumNeighbors + 2) * (NumNeighbors + 1)],
-          debug = (cell_id == 0));
+          debug = (cell_id == 1));
       MatrixView final_view = solveLocalCell(context, global_data);
       std::cout << "--- Cell [" << cell_id
                 << "] Assembled Local Block System ---\n";

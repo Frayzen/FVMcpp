@@ -14,7 +14,7 @@ struct StackDescriptor {
 };
 
 class LocalSolver {
-  int NumNeighbors;
+  int numFaces;
   int Dim;
   int scratch_ptr;
   StackDescriptor stack[16];
@@ -27,7 +27,7 @@ class LocalSolver {
 public:
   LocalSolver(Mesh &m, CellId cellId, int dim, double *thread_scratchpad,
               bool debug = false)
-      : NumNeighbors(m.topology.getCellFaces(cellId).size), Dim(dim),
+      : numFaces(m.topology.getCellFaces(cellId).size), Dim(dim),
         scratch_ptr(0), stack(), stack_idx(-1),
         thread_scratchpad(thread_scratchpad), debug(debug), mesh(m),
         cellId(cellId) {}
@@ -38,13 +38,12 @@ public:
     assert(op.type == OpType::Variable);
     stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, op.location};
     MatrixView var_view(thread_scratchpad + scratch_ptr, op.rows, op.cols,
-                        NumNeighbors, op.location);
+                        numFaces, op.location);
     var_view.fill(0.0);
     for (int r = 0; r < op.rows; ++r) {
       for (int c = 0; c < op.cols; ++c) {
         // If CellCenter, target equation row is 0.
-        int target_eq =
-            (op.location == FVMLocation::CellCenter) ? 0 : NumNeighbors;
+        int target_eq = (op.location == FVMLocation::CellCenter) ? 0 : numFaces;
         var_view.cellEquations(r, c).getEquation(target_eq).self() = 1.0;
       }
     }
@@ -55,7 +54,7 @@ public:
                               const std::vector<double> &global_data) {
     stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, op.location};
     MatrixView const_view(thread_scratchpad + scratch_ptr, op.rows, op.cols,
-                          NumNeighbors, op.location);
+                          numFaces, op.location);
     assert(op.location == FVMLocation::CellCenter);
     const_view.fill(0);
     for (int idx = 0; idx < op.rows * op.cols; ++idx) {
@@ -75,15 +74,15 @@ public:
     stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, op.location};
 
     MatrixView cell_view(thread_scratchpad + right.offset, right.rows,
-                         right.cols, NumNeighbors, right.location);
+                         right.cols, numFaces, right.location);
 
     MatrixView grad_view(thread_scratchpad + scratch_ptr, op.rows, op.cols,
-                         NumNeighbors, op.location);
+                         numFaces, op.location);
     grad_view.fill(0.0);
     double distance = 1.0;
 
-    for (int face_idx = 0; face_idx < NumNeighbors; ++face_idx) {
-      double normal = (face_idx % 2 == 0) ? -1.0 : 1.0;
+    for (int faceId = 0; faceId < numFaces; ++faceId) {
+      double normal = (faceId % 2 == 0) ? -1.0 : 1.0;
 
       // we approximate the gradient as
       // normal . (u_neighbour - u_cell) / distance
@@ -94,12 +93,12 @@ public:
           EquationsMatrix cell_mat =
               cell_view.cellEquations(r, c); // CellCenter
 
-          Equation eq_grad = grad_mat.getEquation(face_idx);
+          Equation eq_grad = grad_mat.getEquation(faceId);
           Equation eq_cell = cell_mat.getEquation(0);
 
           eq_grad.self() = -normal * eq_cell.self() / distance;
           eq_grad.constant() = normal * eq_cell.constant() / distance;
-          eq_grad.neighbor(face_idx) = normal * eq_cell.self() / distance;
+          eq_grad.neighbor(faceId) = normal * eq_cell.self() / distance;
         }
       }
     }
@@ -120,11 +119,11 @@ public:
     assert(right.location == FVMLocation::FaceCenter);
     assert(op.location == FVMLocation::CellCenter);
     const MatrixView faces_view(thread_scratchpad + right.offset, right.rows,
-                                right.cols, NumNeighbors, right.location);
+                                right.cols, numFaces, right.location);
 
     stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, op.location};
     MatrixView cell_view(thread_scratchpad + scratch_ptr, op.rows, op.cols,
-                         NumNeighbors, op.location);
+                         numFaces, op.location);
     cell_view.fill(0.0);
 
     double area = 1.0;
@@ -137,7 +136,7 @@ public:
             faces_view.cellEquations(r, c);                      // FaceCenter
         EquationsMatrix out_mat = cell_view.cellEquations(r, c); // CellCenter
         Equation eq_out = out_mat.getEquation(0);
-        for (int face_idx = 0; face_idx < NumNeighbors; ++face_idx) {
+        for (int face_idx = 0; face_idx < numFaces; ++face_idx) {
           const Equation eq_face = face_mat.getEquation(face_idx);
           double normal = (face_idx % 2 == 0) ? -1.0 : 1.0;
           for (int comp = 0; comp < eq_out.size(); ++comp) {
@@ -171,11 +170,11 @@ public:
     stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, op.location};
 
     MatrixView left_view(thread_scratchpad + left.offset, left.rows, left.cols,
-                         NumNeighbors, left.location);
+                         numFaces, left.location);
     MatrixView right_view(thread_scratchpad + right.offset, right.rows,
-                          right.cols, NumNeighbors, right.location);
+                          right.cols, numFaces, right.location);
     MatrixView res_view(thread_scratchpad + scratch_ptr, op.rows, op.cols,
-                        NumNeighbors, op.location);
+                        numFaces, op.location);
     assert(!res_view.overlapsWith(left_view));
     assert(!res_view.overlapsWith(right_view));
 
@@ -187,8 +186,6 @@ public:
       std::cout << "Right Input:\n";
       printLocalSystem(right_view);
       std::cout << "Result Output:\n";
-      std::cout << "res ptr " << scratch_ptr << " and last stack "
-                << stack[stack_idx].offset << std::endl;
       printLocalSystem(res_view);
     }
 
@@ -269,7 +266,7 @@ public:
 
   MatrixView getFinalView() {
     auto &s = stack[stack_idx];
-    return MatrixView(thread_scratchpad + s.offset, s.rows, s.cols,
-                      NumNeighbors, s.location);
+    return MatrixView(thread_scratchpad + s.offset, s.rows, s.cols, numFaces,
+                      s.location);
   }
 };
