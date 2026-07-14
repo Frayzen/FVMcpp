@@ -3,6 +3,7 @@
 #include "mesh/dimension.hpp"
 #include "mesh/item_id.hpp"
 #include <cassert>
+#include <cmath>
 #include <iostream>
 #include <ostream>
 #include <vector>
@@ -26,6 +27,16 @@ public:
   double z() const {
     assert(dimension > Dimension::two);
     return data[2];
+  }
+
+  double distance(const Coord &other) const {
+    assert(other.dimension == dimension);
+    double r = 0;
+    for (int i = 0; i < dimension; i++) {
+      auto v = (data[i] - other.data[i]);
+      r += v * v;
+    }
+    return std::sqrt(r);
   }
 };
 

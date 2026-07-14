@@ -1,4 +1,5 @@
 #include "mesh/mesh.hpp"
+#include "mesh/dimension.hpp"
 #include "mesh/item_id.hpp"
 #include "mesh/topology.hpp"
 #include <algorithm>
@@ -29,28 +30,17 @@ const FaceValue<double> Mesh::faceSurfaces() {
 
 double Mesh::_computeVolume(ItemArray<NodeId> nodes) const {
   double res = 0.0;
-  switch (geometry.dimension) {
-  case Dimension::one:
-    assert(nodes.size <= 2);
-    if (nodes.size == 1)
-      res = 1.0;
-    else
-      res = std::abs(geometry[nodes[0]].x() - geometry[nodes[1]].x());
-    break;
-  case Dimension::two: {
-    for (size_t i = 0; i < nodes.size; ++i) {
-      const auto &v1 = geometry[nodes[i]];
-      const auto &v2 = geometry[nodes[(i + 1) % nodes.size]];
-      res += (v1.x() * v2.y() - v2.x() * v1.y());
-    }
-    res = std::abs(res) * 0.5;
-    break;
+  if (nodes.size == 1)
+    return 1;
+  if (nodes.size == 2)
+    return geometry[nodes[0]].distance(geometry[nodes[1]]);
+  assert(geometry.dimension == Dimension::two);
+  for (size_t i = 0; i < nodes.size; ++i) {
+    const auto &v1 = geometry[nodes[i]];
+    const auto &v2 = geometry[nodes[(i + 1) % nodes.size]];
+    res += (v1.x() * v2.y() - v2.x() * v1.y());
   }
-  default:
-    assert(false && "dimension unsupported for now");
-    break;
-  }
-  return res;
+  return std::abs(res) * 0.5;
 }
 
 Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,

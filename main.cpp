@@ -47,7 +47,7 @@ int main() {
   }
 
   for (double vol : mesh.faceSurfaces()) {
-    std::cout << "FAEC SURF " << vol << std::endl;
+    std::cout << "FACE SURF " << vol << std::endl;
   }
 
   // // 2. Define the PDE AST
