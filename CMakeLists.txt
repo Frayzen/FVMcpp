@@ -5,7 +5,7 @@ file(GLOB_RECURSE sources ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
 
 file(GLOB_RECURSE tests ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp)
 
-find_package(Kokkos REQUIRED)
+# find_package(Kokkos REQUIRED)
 
 add_library(FlimFVM ${sources})
 target_include_directories(FlimFVM PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
