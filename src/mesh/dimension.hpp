@@ -1,8 +1,19 @@
 #pragma once
-enum Dimension : char {
-  one = 1,
-  two = 2,
-  three = 3,
-};
+class Dimension {
+private:
+  enum Value : char {
+    d_one = 1,
+    d_two = 2,
+    d_three = 3,
+  };
+  Value val;
 
-constexpr Dimension toDimension(int val) { return static_cast<Dimension>(val); }
+public:
+  Dimension(int v) : val(static_cast<Value>(v)) {}
+
+  operator int() const { return static_cast<int>(val); }
+
+  static const Dimension one;
+  static const Dimension two;
+  static const Dimension three;
+};

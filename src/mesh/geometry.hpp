@@ -1,26 +1,28 @@
 #pragma once
 
+#include "kmock/view.hpp"
 #include "mesh/coord.hpp"
 #include "mesh/dimension.hpp"
 #include "mesh/item_id.hpp"
 #include <cassert>
-#include <vector>
 
 class Geometry {
 public:
   const Dimension dimension;
 
-  std::vector<std::vector<double>> nodes;
+  Kokkos::View<double **> nodes;
 
-  Geometry(Dimension dimension) : dimension(dimension) {};
+  Geometry(const size_t nbNode, Dimension dimension)
+      : dimension(dimension), nodes(nbNode, static_cast<size_t>(dimension)) {};
 
-  void addNode(std::vector<double> node) {
-    assert(node.size() == static_cast<size_t>(dimension));
-    nodes.push_back(node);
-  };
+  Kokkos::View<double *> operator[](NodeId nodeId) const {
+    return Kokkos::subview(nodes, static_cast<size_t>(nodeId), Kokkos::ALL());
+  }
 
-  Coord operator[](NodeId nodeId) const {
-    auto &vec = nodes[nodeId];
-    return Coord(vec.data(), toDimension(vec.size()));
+  const double &operator()(NodeId nodeId, Dimension dim) const {
+    return nodes(static_cast<size_t>(nodeId), static_cast<size_t>(dim));
+  }
+  double &operator()(NodeId nodeId, Dimension dim) {
+    return nodes(static_cast<size_t>(nodeId), static_cast<size_t>(dim));
   }
 };

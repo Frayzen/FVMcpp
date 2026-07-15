@@ -17,15 +17,15 @@ TEST_CASE("Mesh generation - 1D Grid", "[Mesh Generations]") {
   SECTION("Basic sizes and dimensions") {
     REQUIRE(geo.dimension == 1);
     REQUIRE(topo.numCells() == 4);
-    REQUIRE(geo.nodes.size() == 5); // 4 cells -> 5 nodes in 1D
+    REQUIRE(geo.nodes.extent(0) == 5); // 4 cells -> 5 nodes in 1D
   }
 
   SECTION("Node coordinates") {
-    REQUIRE(geo.nodes[0][0] == Approx(0.0));
-    REQUIRE(geo.nodes[1][0] == Approx(0.5));
-    REQUIRE(geo.nodes[2][0] == Approx(1.0));
-    REQUIRE(geo.nodes[3][0] == Approx(1.5));
-    REQUIRE(geo.nodes[4][0] == Approx(2.0));
+    REQUIRE(geo(0, 0) == Approx(0.0));
+    REQUIRE(geo(1, 0) == Approx(0.5));
+    REQUIRE(geo(2, 0) == Approx(1.0));
+    REQUIRE(geo(3, 0) == Approx(1.5));
+    REQUIRE(geo(4, 0) == Approx(2.0));
   }
 
   SECTION("Volumes") {
@@ -63,7 +63,7 @@ TEST_CASE("Mesh generation - 2D Grid", "[Mesh Generations]") {
   SECTION("Basic sizes and dimensions") {
     REQUIRE(geo.dimension == 2);
     REQUIRE(topo.numCells() == 6);
-    REQUIRE(geo.nodes.size() == 12); // (3+1) * (2+1) = 4 * 3 = 12 nodes
+    REQUIRE(geo.nodes.extent(0) == 12); // (3+1) * (2+1) = 4 * 3 = 12 nodes
   }
 
   SECTION("Volumes") {
@@ -102,7 +102,7 @@ TEST_CASE("Mesh generation - 3D Grid", "[Mesh Generations]") {
   SECTION("Basic sizes and dimensions") {
     REQUIRE(geo.dimension == 3);
     REQUIRE(topo.numCells() == 8);
-    REQUIRE(geo.nodes.size() == 27); // 3 * 3 * 3 = 27 nodes
+    REQUIRE(geo.nodes.extent(0) == 27); // 3 * 3 * 3 = 27 nodes
   }
 
   // SECTION("Volumes") {

@@ -4,7 +4,6 @@
 #include "mesh/topology.hpp"
 #include "mesh/topology_builder.hpp"
 #include <algorithm>
-#include <iostream>
 #include <map>
 #include <memory>
 
@@ -34,11 +33,11 @@ double Mesh::_computeVolume(ItemArray<NodeId> nodes) const {
   if (nodes.size == 1)
     return 1;
   if (nodes.size == 2)
-    return geometry[nodes[0]].distance(geometry[nodes[1]]);
+    return Coord(geometry[nodes[0]]).distance(geometry[nodes[1]]);
   assert(geometry.dimension == Dimension::two);
   for (size_t i = 0; i < nodes.size; ++i) {
-    const auto &v1 = geometry[nodes[i]];
-    const auto &v2 = geometry[nodes[(i + 1) % nodes.size]];
+    const Coord v1(geometry[nodes[i]]);
+    const Coord v2(geometry[nodes[(i + 1) % nodes.size]]);
     res += (v1.x() * v2.y() - v2.x() * v1.y());
   }
   return std::abs(res) * 0.5;
@@ -46,28 +45,26 @@ double Mesh::_computeVolume(ItemArray<NodeId> nodes) const {
 
 Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
                          std::vector<int> amountCells) {
-  Geometry geometry(toDimension(amountCells.size()));
-
-  Dimension dim = geometry.dimension;
+  Dimension dim = amountCells.size();
   std::vector<int> amountNodes(dim);
   size_t totalNodes = 1;
   for (char d = 0; d < dim; ++d) {
     amountNodes[d] = amountCells[d] + 1;
     totalNodes *= amountNodes[d];
   }
-  geometry.nodes.resize(totalNodes, std::vector<double>(dim));
+  Geometry geometry(totalNodes, dim);
 
   TopologyBuilder tbuilder(totalNodes);
 
   for (size_t node = 0; node < totalNodes; node++) {
     size_t remainingIndex = node;
 
-    for (int d = static_cast<int>(dim) - 1; d >= 0; --d) {
+    for (int d = dim - 1; d >= 0; --d) {
       int nodeGridIdx = remainingIndex % amountNodes[d];
       remainingIndex /= amountNodes[d];
 
       double fraction = static_cast<double>(nodeGridIdx) / amountCells[d];
-      geometry.nodes[node][d] = from[d] + fraction * (to[d] - from[d]);
+      geometry(node, d) = from[d] + fraction * (to[d] - from[d]);
     }
   }
 

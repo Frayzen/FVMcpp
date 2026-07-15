@@ -5,8 +5,6 @@
 
 #include <solver.hpp>
 
-static Mesh mesh = createCartesianGrid({0}, {3}, {3});
-
 struct StencilRes {
   double self = 0;
   double constant = 0;
@@ -47,6 +45,8 @@ void checkRes(std::initializer_list<StencilRes> stencil_initializer,
   }
 
 TEST_CASE("Basic systems", "[Basic Systems]") {
+  Mesh mesh = createCartesianGrid({0}, {3}, {3});
+
   {
     auto res = {
         StencilRes{.self = 1, .constant = 3},

@@ -34,28 +34,18 @@ int main() {
   std::cout << "   FVM Parallel Expression Solver Test Execution   \n";
   std::cout << "==================================================\n\n";
 
-  std::vector<double> from = {0.0};
-  std::vector<double> to = {3.0};
-  std::vector<int> amountCells = {3};
+  Mesh mesh = createCartesianGrid({0}, {3}, {3});
 
-  Mesh mesh = createCartesianGrid(from, to, amountCells);
-
-  // 2. Define the PDE AST
-  auto u = createUnknown(1, 2, FVMLocation::CellCenter);
   auto m = matRows({{1.0, 0.0}, {0.0, -1.0}});
+
+  auto u = createUnknown(1, 2, FVMLocation ::CellCenter);
   auto pde_system = u + div(grad(m * u)) - vec({1.0, 2.0});
-
-  // 3. Compile/Flatten the AST expression down to RPN pipelines
   auto [global_data, rpn_pipeline] = pde_system.create();
-  // printRpn(rpn_pipeline, global_data);
-
-  // 4. Initialize and launch the FVM Single-Pass Coefficient tracking Solver
+  double data[1024];
   FVMSolver solver(rpn_pipeline, mesh);
-
-  // This executes your parallel cell thread loops, processes the custom
-  // operations, and will run your custom print statements at the end of
-  // the loop block.
-  solver.solve(global_data);
+  LocalSolver context(mesh, 1, 1, data);
+  MatrixView final_view = solver.solveLocalCell(context, global_data);
+  (void)final_view;
 
   std::cout << "[Main] Pipeline test sequence run terminated successfully.\n ";
   return 0;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "kmock/view.hpp"
 #include "mesh/dimension.hpp"
 #include <cassert>
 #include <cmath>
@@ -10,12 +11,23 @@ class Coord {
   friend std::ostream &operator<<(std::ostream &os, const Coord &coord);
 
 private:
+  double data[3];
   Dimension dimension;
-  const double *data;
-  Coord(const double *data, Dimension dimension)
-      : dimension(dimension), data(data) {}
 
 public:
+  Coord(Kokkos::View<double *> view) : data{}, dimension(view.extent(0)) {
+    data[0] = view(0);
+    if (view.extent(0) > 1)
+      data[1] = view(1);
+    if (view.extent(1) > 2)
+      data[2] = view(2);
+  }
+
+  Coord(double v[3], Dimension dim) : dimension(dim) {
+    for (int i = 0; i < 3; i++)
+      data[i] = v[i];
+  }
+
   double x() const { return data[0]; }
   double y() const {
     assert(dimension > Dimension::one);
@@ -36,9 +48,19 @@ public:
     return std::sqrt(r);
   }
 
+  double &operator[](const Dimension id) {
+    assert(id < dimension);
+    return data[id];
+  }
+
+  double &operator[](const size_t id) {
+    assert(id < static_cast<size_t>(dimension));
+    return data[id];
+  }
+
   Coord operator+(const Coord &other) const {
     assert(other.dimension == dimension);
-    double *result = new double[dimension];
+    double result[3];
     for (int i = 0; i < dimension; i++) {
       result[i] = data[i] + other.data[i];
     }
@@ -47,7 +69,7 @@ public:
 
   Coord operator-(const Coord &other) const {
     assert(other.dimension == dimension);
-    double *result = new double[dimension];
+    double result[3];
     for (int i = 0; i < dimension; i++) {
       result[i] = data[i] - other.data[i];
     }
@@ -55,7 +77,7 @@ public:
   }
 
   Coord operator-() const {
-    double *result = new double[dimension];
+    double result[3];
     for (int i = 0; i < dimension; i++) {
       result[i] = -data[i];
     }
@@ -63,7 +85,7 @@ public:
   }
 
   Coord operator*(double scalar) const {
-    double *result = new double[dimension];
+    double result[3];
     for (int i = 0; i < dimension; i++) {
       result[i] = data[i] * scalar;
     }
@@ -72,7 +94,7 @@ public:
 
   Coord operator/(double scalar) const {
     assert(scalar != 0);
-    double *result = new double[dimension];
+    double result[3];
     for (int i = 0; i < dimension; i++) {
       result[i] = data[i] / scalar;
     }
