@@ -1,18 +1,6 @@
 #pragma once
 #include <array>
 #include <cassert>
-#include <initializer_list>
-#include <stdexcept>
-#include <string>
-#include <type_traits>
-#include <utility>
-#include <vector>
-
-#ifndef MOCK_KOKKOS_VIEW_HPP
-#define MOCK_KOKKOS_VIEW_HPP
-
-#include <array>
-#include <cassert>
 #include <cstddef>
 #include <limits>
 #include <memory>
@@ -22,7 +10,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace KMock {
+namespace Kokkos {
 
 // Same sentinel idea as std::dynamic_extent / Kokkos::dynamic_extent.
 inline constexpr std::size_t dynamic_extent =
@@ -478,6 +466,13 @@ public:
     }
   }
 
+  template <class FirstDimension, class... Dimensions,
+            std::enable_if_t<detail::is_index_v<FirstDimension> &&
+                                 (detail::is_index_v<Dimensions> && ...),
+                             int> = 0>
+  explicit View(FirstDimension first_dimension, Dimensions... dimensions)
+      : View(std::string_view{}, first_dimension, dimensions...) {}
+
   // Lightweight unmanaged-view constructor, useful when replacing existing
   // Kokkos code that wraps externally owned host memory.
   template <class... Dimensions>
@@ -645,6 +640,4 @@ template <class ViewType, class... Selectors>
 using Subview =
     decltype(subview(std::declval<ViewType>(), std::declval<Selectors>()...));
 
-} // namespace KMock
-
-#endif // MOCK_KOKKOS_VIEW_HPP
+} // namespace Kokkos

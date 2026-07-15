@@ -27,6 +27,19 @@ public:
   size_t numCells() const { return cell_to_faces.size(); }
   size_t numFaces() const { return face_to_nodes.size(); }
   size_t numNodes() const { return nbNodes; }
+  template <ItemType itemType> constexpr size_t numItems() {
+    switch (itemType) {
+    case ItemType::cell:
+      return numCells();
+    case ItemType::face:
+      return numFaces();
+    case ItemType::node:
+      return numNodes();
+    default:
+      static_assert(false && "Unknown item");
+      return 0;
+    }
+  }
 
   void _torm() { (void)dimension; }
 
@@ -64,7 +77,7 @@ public:
   void build() {
     if (built)
       return;
-    face_to_cells.data.resize(numFaces());
+    face_to_cells = FaceValue<std::array<CellId, 2>>(numFaces());
     CellId unspecified = numCells();
     for (FaceId faceId = 0; faceId < numFaces(); faceId++) {
       face_to_cells[faceId][0] = unspecified;

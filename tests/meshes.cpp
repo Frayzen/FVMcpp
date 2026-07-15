@@ -1,9 +1,9 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "mesh/mesh.hpp"
-
 using Catch::Approx;
+
+#include "mesh/mesh.hpp"
 
 TEST_CASE("Mesh generation - 1D Grid", "[Mesh Generations]") {
   std::vector<double> from = {0.0};

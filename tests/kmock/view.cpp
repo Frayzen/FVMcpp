@@ -5,10 +5,10 @@
 
 #include <catch2/catch_approx.hpp>
 
-namespace {
+using namespace Kokkos;
 
-using Dynamic3D = KMock::View<int ***>;
-using Mixed3D = KMock::View<double *[3][4]>;
+using Dynamic3D = Kokkos::View<int ***>;
+using Mixed3D = Kokkos::View<double *[3][4]>;
 
 static_assert(Dynamic3D::rank == 3);
 static_assert(Dynamic3D::rank() == 3);
@@ -23,14 +23,15 @@ static_assert(Mixed3D::static_extent(0) == 0);
 static_assert(Mixed3D::static_extent(1) == 3);
 static_assert(Mixed3D::static_extent(2) == 4);
 
-static_assert(KMock::is_view_v<Dynamic3D>);
-static_assert(KMock::is_view_v<const Dynamic3D &>);
-static_assert(!KMock::is_view_v<int>);
+static_assert(Kokkos::is_view_v<Dynamic3D>);
+static_assert(Kokkos::is_view_v<const Dynamic3D &>);
+static_assert(!Kokkos::is_view_v<int>);
 
-using Matrix = KMock::View<int **>;
-using RowSubview = KMock::Subview<Matrix, int, KMock::ALL_t>;
-using ColumnSubview = KMock::Subview<Matrix, KMock::ALL_t, int>;
-using RangeSubview = KMock::Subview<Matrix, KMock::ALL_t, std::pair<int, int>>;
+using Matrix = Kokkos::View<int **>;
+using RowSubview = Kokkos::Subview<Matrix, int, Kokkos::ALL_t>;
+using ColumnSubview = Kokkos::Subview<Matrix, Kokkos::ALL_t, int>;
+using RangeSubview =
+    Kokkos::Subview<Matrix, Kokkos::ALL_t, std::pair<int, int>>;
 
 static_assert(std::is_same_v<typename RowSubview::data_type, int *>);
 static_assert(std::is_same_v<typename ColumnSubview::data_type, int *>);
@@ -46,22 +47,21 @@ void fill_with_coordinates(Dynamic3D &view) {
   }
 }
 
-} // namespace
+TEST_CASE("Kokkos View tests") {
 
-TEST_CASE("KMock View tests") {
   SECTION("A default constructed view is empty", "[view][constructor]") {
-    KMock::View<int **> view;
+    Kokkos::View<int **> view;
 
     REQUIRE(view.data() == nullptr);
     REQUIRE(view.size() == 0);
     REQUIRE(view.extent(0) == 0);
     REQUIRE(view.extent(1) == 0);
     REQUIRE(view.extent(2) == 1);
-    REQUIRE(KMock::rank(view) == 2);
+    REQUIRE(Kokkos::rank(view) == 2);
   }
 
   SECTION("A scalar view allocates one value", "[view][constructor][rank0]") {
-    KMock::View<int> scalar("scalar");
+    Kokkos::View<int> scalar("scalar");
 
     STATIC_REQUIRE(decltype(scalar)::rank() == 0);
     REQUIRE(scalar.data() != nullptr);
@@ -91,7 +91,7 @@ TEST_CASE("KMock View tests") {
 
   SECTION("Managed storage is value initialized and indexable",
           "[view][data][indexing]") {
-    KMock::View<int **> view("matrix", 2, 3);
+    Kokkos::View<int **> view("matrix", 2, 3);
 
     for (std::size_t i = 0; i < view.size(); ++i) {
       REQUIRE(view.data()[i] == 0);
@@ -125,7 +125,7 @@ TEST_CASE("KMock View tests") {
   SECTION("A view can wrap externally owned storage",
           "[view][unmanaged][data]") {
     int storage[6] = {0, 1, 2, 3, 4, 5};
-    KMock::View<int **> view(storage, 2, 3);
+    Kokkos::View<int **> view(storage, 2, 3);
 
     REQUIRE(view.data() == storage);
     REQUIRE(view.size() == 6);
@@ -136,7 +136,7 @@ TEST_CASE("KMock View tests") {
   }
 
   SECTION("Const data types expose const access", "[view][const]") {
-    using ConstView = KMock::View<const int *>;
+    using ConstView = Kokkos::View<const int *>;
 
     STATIC_REQUIRE(std::is_same_v<typename ConstView::value_type, const int>);
     STATIC_REQUIRE(
@@ -150,7 +150,7 @@ TEST_CASE("KMock View tests") {
   }
 
   SECTION("Zero-sized views do not allocate", "[view][constructor][zero]") {
-    KMock::View<int **> view("empty", 0, 7);
+    Kokkos::View<int **> view("empty", 0, 7);
 
     REQUIRE(view.data() == nullptr);
     REQUIRE(view.size() == 0);
@@ -161,14 +161,14 @@ TEST_CASE("KMock View tests") {
   }
 
   SECTION("Invalid extents and indices throw", "[view][error]") {
-    REQUIRE_THROWS_AS(KMock::View<int *>("negative", -1), std::out_of_range);
+    REQUIRE_THROWS_AS(Kokkos::View<int *>("negative", -1), std::out_of_range);
 
     REQUIRE_THROWS_AS(
-        KMock::View<int **>("overflow", std::numeric_limits<std::size_t>::max(),
-                            2),
+        Kokkos::View<int **>("overflow",
+                             std::numeric_limits<std::size_t>::max(), 2),
         std::length_error);
 
-    KMock::View<int **> view("matrix", 2, 3);
+    Kokkos::View<int **> view("matrix", 2, 3);
 
     REQUIRE_THROWS_AS(view.stride(2), std::out_of_range);
     REQUIRE_THROWS_AS(view(-1, 0), std::out_of_range);
@@ -181,7 +181,8 @@ TEST_CASE("KMock View tests") {
     Dynamic3D source("source", 2, 3, 4);
     fill_with_coordinates(source);
 
-    auto view = KMock::subview(source, KMock::ALL, KMock::ALL(), KMock::ALL);
+    auto view =
+        Kokkos::subview(source, Kokkos::ALL, Kokkos::ALL(), Kokkos::ALL);
 
     STATIC_REQUIRE(decltype(view)::rank() == 3);
     STATIC_REQUIRE(std::is_same_v<typename decltype(view)::data_type, int ***>);
@@ -203,8 +204,8 @@ TEST_CASE("KMock View tests") {
     Dynamic3D source("source", 2, 3, 4);
     fill_with_coordinates(source);
 
-    auto view = KMock::subview(source, 1, KMock::ALL,
-                               std::pair<std::size_t, std::size_t>{1, 4});
+    auto view = Kokkos::subview(source, 1, Kokkos::ALL,
+                                std::pair<std::size_t, std::size_t>{1, 4});
 
     STATIC_REQUIRE(decltype(view)::rank() == 2);
     STATIC_REQUIRE(decltype(view)::rank_dynamic() == 2);
@@ -221,7 +222,7 @@ TEST_CASE("KMock View tests") {
 
   SECTION("A non-contiguous column keeps the parent stride",
           "[subview][stride][non-contiguous]") {
-    KMock::View<int **> matrix("matrix", 4, 5);
+    Kokkos::View<int **> matrix("matrix", 4, 5);
 
     for (std::size_t row = 0; row < matrix.extent(0); ++row) {
       for (std::size_t column = 0; column < matrix.extent(1); ++column) {
@@ -229,7 +230,7 @@ TEST_CASE("KMock View tests") {
       }
     }
 
-    auto column = KMock::subview(matrix, KMock::ALL, 2);
+    auto column = Kokkos::subview(matrix, Kokkos::ALL, 2);
 
     STATIC_REQUIRE(decltype(column)::rank() == 1);
     REQUIRE(column.data() == &matrix(0, 2));
@@ -248,8 +249,8 @@ TEST_CASE("KMock View tests") {
     fill_with_coordinates(source);
 
     auto slab =
-        KMock::subview(source, std::pair{1, 3}, KMock::ALL, std::pair{1, 5});
-    auto line = KMock::subview(slab, 1, 2, KMock::ALL);
+        Kokkos::subview(source, std::pair{1, 3}, Kokkos::ALL, std::pair{1, 5});
+    auto line = Kokkos::subview(slab, 1, 2, Kokkos::ALL);
 
     STATIC_REQUIRE(decltype(line)::rank() == 1);
     REQUIRE(line.data() == &source(2, 2, 1));
@@ -262,7 +263,7 @@ TEST_CASE("KMock View tests") {
           "[subview][static-extent][type]") {
     Mixed3D source("mixed", 5);
 
-    auto fixed_tail = KMock::subview(source, KMock::ALL, 1, KMock::ALL());
+    auto fixed_tail = Kokkos::subview(source, Kokkos::ALL, 1, Kokkos::ALL());
     STATIC_REQUIRE(
         std::is_same_v<typename decltype(fixed_tail)::data_type, double *[4]>);
     STATIC_REQUIRE(decltype(fixed_tail)::rank() == 2);
@@ -273,15 +274,15 @@ TEST_CASE("KMock View tests") {
     REQUIRE(fixed_tail.stride(0) == 12);
     REQUIRE(fixed_tail.stride(1) == 1);
 
-    auto fixed_only = KMock::subview(source, 2, KMock::ALL, KMock::ALL);
+    auto fixed_only = Kokkos::subview(source, 2, Kokkos::ALL, Kokkos::ALL);
     STATIC_REQUIRE(
         std::is_same_v<typename decltype(fixed_only)::data_type, double[3][4]>);
     STATIC_REQUIRE(decltype(fixed_only)::rank_dynamic() == 0);
     REQUIRE(fixed_only.extent(0) == 3);
     REQUIRE(fixed_only.extent(1) == 4);
 
-    auto ranged = KMock::subview(fixed_only, KMock::ALL,
-                                 KMock::pair<std::size_t, std::size_t>{1, 3});
+    auto ranged = Kokkos::subview(fixed_only, Kokkos::ALL,
+                                  Kokkos::pair<std::size_t, std::size_t>{1, 3});
     STATIC_REQUIRE(
         std::is_same_v<typename decltype(ranged)::data_type, double **>);
     REQUIRE(ranged.extent(0) == 3);
@@ -291,25 +292,25 @@ TEST_CASE("KMock View tests") {
   }
 
   SECTION("Subview properties are preserved", "[subview][properties][type]") {
-    using Source = KMock::View<int **, KMock::LayoutRight>;
+    using Source = Kokkos::View<int **, Kokkos::LayoutRight>;
     Source source("source", 2, 3);
 
-    auto row = KMock::subview(source, 1, KMock::ALL);
+    auto row = Kokkos::subview(source, 1, Kokkos::ALL);
 
-    STATIC_REQUIRE(
-        std::is_same_v<decltype(row), KMock::View<int *, KMock::LayoutRight>>);
+    STATIC_REQUIRE(std::is_same_v<decltype(row),
+                                  Kokkos::View<int *, Kokkos::LayoutRight>>);
     REQUIRE(row.extent(0) == 3);
   }
 
   SECTION("A managed subview keeps the allocation alive",
           "[subview][ownership]") {
-    KMock::View<int *> survivor;
+    Kokkos::View<int *> survivor;
 
     {
-      KMock::View<int **> owner("owner", 2, 2);
+      Kokkos::View<int **> owner("owner", 2, 2);
       owner(1, 0) = 42;
       owner(1, 1) = 43;
-      survivor = KMock::subview(owner, 1, KMock::ALL);
+      survivor = Kokkos::subview(owner, 1, Kokkos::ALL);
     }
 
     REQUIRE(survivor.data() != nullptr);
@@ -321,9 +322,9 @@ TEST_CASE("KMock View tests") {
   SECTION("An unmanaged subview aliases the external allocation",
           "[subview][unmanaged][alias]") {
     int storage[12]{};
-    KMock::View<int **> matrix(storage, 3, 4);
+    Kokkos::View<int **> matrix(storage, 3, 4);
 
-    auto row = KMock::subview(matrix, 2, KMock::ALL);
+    auto row = Kokkos::subview(matrix, 2, Kokkos::ALL);
     row(1) = 77;
 
     REQUIRE(row.data() == storage + 8);
@@ -331,9 +332,9 @@ TEST_CASE("KMock View tests") {
   }
 
   SECTION("Empty subview ranges are valid", "[subview][range][zero]") {
-    KMock::View<int **> source("source", 3, 4);
+    Kokkos::View<int **> source("source", 3, 4);
 
-    auto empty = KMock::subview(source, KMock::ALL, std::pair{2, 2});
+    auto empty = Kokkos::subview(source, Kokkos::ALL, std::pair{2, 2});
 
     REQUIRE(empty.data() == &source(0, 2));
     REQUIRE(empty.extent(0) == 3);
@@ -344,22 +345,23 @@ TEST_CASE("KMock View tests") {
   }
 
   SECTION("Subview rejects invalid indices and ranges", "[subview][error]") {
-    KMock::View<int **> source("source", 2, 3);
+    Kokkos::View<int **> source("source", 2, 3);
 
-    REQUIRE_THROWS_AS(KMock::subview(source, -1, KMock::ALL),
+    REQUIRE_THROWS_AS(Kokkos::subview(source, -1, Kokkos::ALL),
                       std::out_of_range);
-    REQUIRE_THROWS_AS(KMock::subview(source, 2, KMock::ALL), std::out_of_range);
-    REQUIRE_THROWS_AS(KMock::subview(source, KMock::ALL, std::pair{-1, 2}),
+    REQUIRE_THROWS_AS(Kokkos::subview(source, 2, Kokkos::ALL),
                       std::out_of_range);
-    REQUIRE_THROWS_AS(KMock::subview(source, KMock::ALL, std::pair{2, 1}),
+    REQUIRE_THROWS_AS(Kokkos::subview(source, Kokkos::ALL, std::pair{-1, 2}),
                       std::out_of_range);
-    REQUIRE_THROWS_AS(KMock::subview(source, KMock::ALL, std::pair{1, 4}),
+    REQUIRE_THROWS_AS(Kokkos::subview(source, Kokkos::ALL, std::pair{2, 1}),
+                      std::out_of_range);
+    REQUIRE_THROWS_AS(Kokkos::subview(source, Kokkos::ALL, std::pair{1, 4}),
                       std::out_of_range);
   }
 
   SECTION("Subviewing a default view remains empty", "[subview][empty]") {
-    KMock::View<int **> source;
-    auto view = KMock::subview(source, KMock::ALL, KMock::ALL);
+    Kokkos::View<int **> source;
+    auto view = Kokkos::subview(source, Kokkos::ALL, Kokkos::ALL);
 
     REQUIRE(view.data() == nullptr);
     REQUIRE(view.extent(0) == 0);
@@ -368,10 +370,10 @@ TEST_CASE("KMock View tests") {
   }
 
   SECTION("A rank-zero subview aliases its scalar source", "[subview][rank0]") {
-    KMock::View<int> source("source");
+    Kokkos::View<int> source("source");
     *source.data() = 88;
 
-    auto view = KMock::subview(source);
+    auto view = Kokkos::subview(source);
 
     STATIC_REQUIRE(decltype(view)::rank() == 0);
     REQUIRE(view.data() == source.data());
