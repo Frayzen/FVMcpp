@@ -1,4 +1,5 @@
 #pragma once
+#include "kmock/view.hpp"
 #include "mesh/item_id.hpp"
 #include "utils/ordered_iterator.hpp"
 #include <vector>
@@ -47,29 +48,24 @@ public:
 template <ItemType itemType, typename DataType> class PerItemArray {
 public:
   PerItemArray() = default;
-  PerItemArray(std::vector<size_t> offsets,
-               std::vector<std::remove_const_t<DataType>> data)
-      : offsets(offsets), data(data) {};
+  PerItemArray(std::vector<size_t> offsets_vec,
+               std::vector<std::remove_const_t<DataType>> data_vec)
+      : offsets(offsets_vec.size()), data(data_vec.size()) {
+    for (size_t i = 0; i < offsets_vec.size(); i++)
+      offsets(i) = offsets_vec[i];
+    for (size_t i = 0; i < data_vec.size(); i++)
+      data(i) = data_vec[i];
+  };
 
-  // Raw pointers + size structure for localized/GPU iteration bounds
-  std::vector<size_t> offsets;
-  std::vector<std::remove_const_t<DataType>> data;
+  Kokkos::View<size_t *> offsets;
+  Kokkos::View<std::remove_const_t<DataType> *> data;
 
-  // Helper to insert a completely new row of connections
-  void appendRow(const std::vector<DataType> &row_data) {
-    if (offsets.empty()) {
-      offsets.push_back(0);
-    }
-    data.insert(data.end(), row_data.begin(), row_data.end());
-    offsets.push_back(data.size());
-  }
-
-  // Number of elements/rows stored inside this structure
-  size_t size() const { return offsets.empty() ? 0 : offsets.size() - 1; }
+  size_t size() const { return offsets.size() - 1; }
 
   ItemArray<DataType> operator[](ItemIdT<itemType> row_idx) {
-    DataType *ptr = &data[offsets[row_idx]];
-    size_t size = offsets[row_idx + 1] - offsets[row_idx];
+    size_t offset_id = row_idx;
+    DataType *ptr = &data(offsets(offset_id));
+    size_t size = offsets(offset_id + 1) - offsets(offset_id);
     return ItemArray<DataType>(ptr, size);
   }
 };

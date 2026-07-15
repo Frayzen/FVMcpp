@@ -2,6 +2,7 @@
 #include "mesh/dimension.hpp"
 #include "mesh/item_id.hpp"
 #include "mesh/topology.hpp"
+#include "mesh/topology_builder.hpp"
 #include <algorithm>
 #include <iostream>
 #include <map>
@@ -56,7 +57,7 @@ Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
   }
   geometry.nodes.resize(totalNodes, std::vector<double>(dim));
 
-  Topology topology(dim, totalNodes);
+  TopologyBuilder tbuilder(totalNodes);
 
   for (size_t node = 0; node < totalNodes; node++) {
     size_t remainingIndex = node;
@@ -92,8 +93,8 @@ Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
       return it->second;
     }
 
-    FaceId newFaceId = static_cast<FaceId>(topology.face_to_nodes.size());
-    topology.face_to_nodes.appendRow(faceNodes);
+    FaceId newFaceId = static_cast<FaceId>(tbuilder.face_to_nodes.size());
+    tbuilder.face_to_nodes.appendRow(faceNodes);
     uniqueFaces[key] = newFaceId;
     return newFaceId;
   };
@@ -107,7 +108,7 @@ Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
       FaceId f0 = getOrCreateFace({n0});
       FaceId f1 = getOrCreateFace({n1});
 
-      topology.cell_to_faces.appendRow({f0, f1});
+      tbuilder.cell_to_faces.appendRow({f0, f1});
     }
   } else if (dim == Dimension::two) {
     int nx = amountCells[0];
@@ -125,7 +126,7 @@ Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
         FaceId f_top = getOrCreateFace({n11, n01});
         FaceId f_left = getOrCreateFace({n01, n00});
 
-        topology.cell_to_faces.appendRow({f_bottom, f_right, f_top, f_left});
+        tbuilder.cell_to_faces.appendRow({f_bottom, f_right, f_top, f_left});
       }
     }
   } else if (dim == Dimension::three) {
@@ -152,14 +153,13 @@ Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
           FaceId f_left = getOrCreateFace({n000, n001, n011, n010});
           FaceId f_right = getOrCreateFace({n100, n110, n111, n101});
 
-          topology.cell_to_faces.appendRow(
+          tbuilder.cell_to_faces.appendRow(
               {f_bottom, f_top, f_front, f_back, f_left, f_right});
         }
       }
     }
   }
 
-  topology.build();
-
+  Topology topology = tbuilder.build();
   return Mesh(geometry, topology);
 }
