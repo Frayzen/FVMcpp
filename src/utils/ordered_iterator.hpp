@@ -10,13 +10,14 @@ public:
   using pointer = T *;
   using reference = T &;
 
-  OrderedIterator(pointer ptr, int step) : ptr_(ptr), step_(step) {}
+  OrderedIterator(Kokkos::View<T *> view, int step)
+      : view(view), cur(0), step_(step) {}
 
-  reference operator*() const { return *ptr_; }
-  pointer operator->() const { return ptr_; }
+  reference operator*() const { return view(cur); }
+  pointer operator->() const { return &view(cur); }
 
   OrderedIterator &operator++() {
-    ptr_ += step_;
+    cur += step_;
     return *this;
   }
 
@@ -27,7 +28,7 @@ public:
   }
 
   OrderedIterator &operator--() {
-    ptr_ -= step_;
+    cur -= step_;
     return *this;
   }
 
@@ -38,7 +39,7 @@ public:
   }
 
   friend bool operator==(const OrderedIterator &a, const OrderedIterator &b) {
-    return a.ptr_ == b.ptr_;
+    return a.view == b.view;
   }
 
   friend bool operator!=(const OrderedIterator &a, const OrderedIterator &b) {
@@ -46,6 +47,7 @@ public:
   }
 
 private:
-  pointer ptr_;
+  Kokkos::View<T *> view;
+  int cur;
   int step_; // +1 or -1
 };

@@ -45,7 +45,7 @@ public:
   }
   auto getUnorderedFaceNodes(FaceId faceId) { return face_to_nodes[faceId]; }
 
-  auto getCellNodes(CellId cellId) {
+  ItemValues<ItemIdT<ItemType::node>> getCellNodes(CellId cellId) {
     if (cell_to_nodes)
       return (*cell_to_nodes)[cellId];
     auto ctn_builder = CellVectorBuilder<NodeId>();
