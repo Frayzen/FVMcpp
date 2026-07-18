@@ -36,16 +36,19 @@ int main() {
 
   Mesh mesh = createCartesianGrid({0}, {3}, {3});
 
-  auto m = matRows({{1.0, 0.0}, {0.0, -1.0}});
+  auto res = mesh.cellBarycenter();
+  (void)res;
 
-  auto u = createUnknown(1, 2, FVMLocation ::CellCenter);
-  auto pde_system = u + div(grad(m * u)) - vec({1.0, 2.0});
-  auto [global_data, rpn_pipeline] = pde_system.create();
-  double data[1024];
-  FVMSolver solver(rpn_pipeline, mesh);
-  LocalSolver context(mesh, 1, 1, data);
-  MatrixView final_view = solver.solveLocalCell(context, global_data);
-  (void)final_view;
+  // auto m = matRows({{1.0, 0.0}, {0.0, -1.0}});
+
+  // auto u = createUnknown(1, 2, FVMLocation ::CellCenter);
+  // auto pde_system = u + div(grad(m * u)) - vec({1.0, 2.0});
+  // auto [global_data, rpn_pipeline] = pde_system.create();
+  // double data[1024];
+  // FVMSolver solver(rpn_pipeline, mesh);
+  // LocalSolver context(mesh, 1, 1, data);
+  // MatrixView final_view = solver.solveLocalCell(context, global_data);
+  // (void)final_view;
 
   std::cout << "[Main] Pipeline test sequence run terminated successfully.\n ";
   return 0;

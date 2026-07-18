@@ -24,8 +24,17 @@ public:
   auto end() const { return data.data() + data.size(); }
 
   const DataType &operator[](ItemIdT<itemType> i) const {
-    assert(i < data.size());
-    return data[i];
+    assert(static_cast<size_t>(i) < getSize());
+    auto sub = Kokkos::subview(data, static_cast<size_t>(i), Kokkos::ALL);
+    return ItemValues<DataType>(sub);
+  }
+
+  DataType &operator()(ItemIdT<itemType> i, size_t j) {
+    return data(static_cast<size_t>(i), j);
+  }
+
+  const DataType &operator()(ItemIdT<itemType> i, size_t j) const {
+    return data(static_cast<size_t>(i), j);
   }
 };
 

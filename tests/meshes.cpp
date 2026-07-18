@@ -28,6 +28,23 @@ TEST_CASE("Mesh generation - 1D Grid", "[Mesh Generations]") {
     REQUIRE(geo(4, 0) == Approx(2.0));
   }
 
+  SECTION("Face barycenters") {
+    auto fBary = mesh.faceBarycenter();
+    REQUIRE(fBary(0, 0) == Approx(0.0));
+    REQUIRE(fBary(1, 0) == Approx(0.5));
+    REQUIRE(fBary(2, 0) == Approx(1.0));
+    REQUIRE(fBary(3, 0) == Approx(1.5));
+    REQUIRE(fBary(4, 0) == Approx(2.0));
+  }
+
+  SECTION("Cell barycenters") {
+    auto cBary = mesh.cellBarycenter();
+    REQUIRE(cBary(0, 0) == Approx(0.25));
+    REQUIRE(cBary(1, 0) == Approx(0.75));
+    REQUIRE(cBary(2, 0) == Approx(1.25));
+    REQUIRE(cBary(3, 0) == Approx(1.75));
+  }
+
   SECTION("Volumes") {
     for (double vol : mesh.cellVolumes()) {
       REQUIRE(vol == Approx(0.5));
@@ -64,6 +81,12 @@ TEST_CASE("Mesh generation - 2D Grid", "[Mesh Generations]") {
     REQUIRE(geo.dimension == 2);
     REQUIRE(topo.numCells() == 6);
     REQUIRE(geo.nodes.extent(0) == 12); // (3+1) * (2+1) = 4 * 3 = 12 nodes
+  }
+
+  SECTION("Cell barycenters") {
+    auto cBary = mesh.cellBarycenter();
+    REQUIRE(cBary(0, 0) == Approx(0.5));
+    REQUIRE(cBary(0, 1) == Approx(0.5));
   }
 
   SECTION("Volumes") {

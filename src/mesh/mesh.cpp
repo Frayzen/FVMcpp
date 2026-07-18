@@ -28,6 +28,32 @@ const FaceValue<double> Mesh::faceSurfaces() {
   return *m_face_surface;
 };
 
+const FaceArray<double> Mesh::faceBarycenter() {
+  if (m_face_barycenter)
+    return *m_face_barycenter;
+  m_face_barycenter = std::make_shared<FaceArray<double>>(topology.numFaces(),
+                                                          geometry.dimension);
+  for (FaceId faceId = 0; faceId < topology.numFaces(); faceId++) {
+    auto res = _computeBarycenter(topology.getUnorderedFaceNodes(faceId));
+    for (int i = 0; i < geometry.dimension; i++)
+      (*m_face_barycenter)[faceId][i] = res[i];
+  }
+  return *m_face_barycenter;
+};
+
+const CellArray<double> Mesh::cellBarycenter() {
+  if (m_cell_barycenter)
+    return *m_cell_barycenter;
+  m_cell_barycenter = std::make_shared<CellArray<double>>(topology.numCells(),
+                                                          geometry.dimension);
+  for (CellId cellId = 0; cellId < topology.numCells(); cellId++) {
+    auto res = _computeBarycenter(topology.getCellNodes(cellId));
+    for (int i = 0; i < geometry.dimension; i++)
+      (*m_cell_barycenter)[cellId][i] = res[i];
+  }
+  return *m_cell_barycenter;
+};
+
 double Mesh::_computeVolume(ItemValues<NodeId> nodes) const {
   double res = 0.0;
   if (nodes.size == 1)
@@ -41,6 +67,15 @@ double Mesh::_computeVolume(ItemValues<NodeId> nodes) const {
     res += (v1.x() * v2.y() - v2.x() * v1.y());
   }
   return std::abs(res) * 0.5;
+}
+
+Coord Mesh::_computeBarycenter(ItemValues<NodeId> nodes) const {
+  Coord res(geometry.dimension);
+  for (auto node : nodes) {
+    auto add = Coord(geometry[node]);
+    res += add;
+  }
+  return res / nodes.size;
 }
 
 Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,

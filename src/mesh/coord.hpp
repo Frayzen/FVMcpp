@@ -27,6 +27,11 @@ public:
     for (int i = 0; i < 3; i++)
       data[i] = v[i];
   }
+  Coord(Dimension dim) : dimension(dim) {
+    data[0] = 0;
+    data[1] = 0;
+    data[2] = 0;
+  }
 
   double x() const { return data[0]; }
   double y() const {
@@ -53,7 +58,17 @@ public:
     return data[id];
   }
 
+  const double &operator[](const Dimension id) const {
+    assert(id < dimension);
+    return data[id];
+  }
+
   double &operator[](const size_t id) {
+    assert(id < static_cast<size_t>(dimension));
+    return data[id];
+  }
+
+  const double &operator[](const size_t id) const {
     assert(id < static_cast<size_t>(dimension));
     return data[id];
   }
@@ -103,6 +118,9 @@ public:
 
   Coord &operator+=(const Coord &other) {
     assert(other.dimension == dimension);
+    for (int i = 0; i < dimension; i++) {
+      data[i] += other[i];
+    }
     return *this;
   }
 };
