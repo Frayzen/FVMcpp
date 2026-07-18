@@ -1,4 +1,5 @@
 #pragma once
+#include "kmock/view.hpp"
 #include <iterator>
 
 template <typename T> class OrderedIterator {

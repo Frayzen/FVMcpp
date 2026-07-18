@@ -1,20 +1,21 @@
 #pragma once
 #include "mesh/item_id.hpp"
 #include "mesh/per_item_array.hpp"
-#include "mesh/per_item_array_builder.hpp"
-#include "mesh/per_item_value.hpp"
+#include "mesh/per_item_vector.hpp"
+#include "mesh/per_item_vector_builder.hpp"
 #include <cassert>
+#include <iostream>
 #include <memory>
 
 class Topology {
 private:
-  FaceValue<CellId[2]> face_to_cells;
+  FaceArray<CellId> face_to_cells;
 
 public:
-  CellArray<FaceId> cell_to_faces;
-  FaceArray<NodeId> face_to_nodes;
+  CellVector<FaceId> cell_to_faces;
+  FaceVector<NodeId> face_to_nodes;
 
-  std::shared_ptr<CellArray<NodeId>> cell_to_nodes;
+  std::shared_ptr<CellVector<NodeId>> cell_to_nodes;
   const int nbNodes;
 
   Topology(int nbNodes) : nbNodes(nbNodes) {}
@@ -38,16 +39,16 @@ public:
 
   auto getCellFaces(CellId cellId) { return cell_to_faces[cellId]; }
 
-  OrderedItemArray<NodeId> getFaceNodes(CellId cellId, FaceId faceId) {
+  OrderedItemValues<NodeId> getFaceNodes(CellId cellId, FaceId faceId) {
     auto nodes = face_to_nodes[faceId];
-    return OrderedItemArray<NodeId>(nodes, face_to_cells[faceId][0] == cellId);
+    return OrderedItemValues<NodeId>(nodes, face_to_cells[faceId][0] == cellId);
   }
   auto getUnorderedFaceNodes(FaceId faceId) { return face_to_nodes[faceId]; }
 
   auto getCellNodes(CellId cellId) {
     if (cell_to_nodes)
       return (*cell_to_nodes)[cellId];
-    auto ctn_builder = CellArrayBuilder<NodeId>();
+    auto ctn_builder = CellVectorBuilder<NodeId>();
 
     for (CellId cellId = 0; cellId < numCells(); cellId++) {
       std::vector<NodeId> nodes;
@@ -62,7 +63,7 @@ public:
       ctn_builder.appendRow(nodes);
     }
 
-    cell_to_nodes = std::make_shared<CellArray<NodeId>>(ctn_builder.build());
+    cell_to_nodes = std::make_shared<CellVector<NodeId>>(ctn_builder.build());
     return (*cell_to_nodes)[cellId];
   }
 

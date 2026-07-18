@@ -1,16 +1,9 @@
 #pragma once
-#include <initializer_list>
 #include <iostream>
-#include <memory>
 #include <string>
-#include <vector>
 
-#include <algorithm>
-#include <initializer_list>
 #include <iostream>
-#include <memory>
 #include <string>
-#include <vector>
 
 enum class OpType {
   Variable,
@@ -36,7 +29,7 @@ struct RPNNode {
   size_t data_size;
 };
 
-std::string opToString(OpType type) {
+inline std::string opToString(OpType type) {
   switch (type) {
   case OpType::Variable:
     return "Variable (u)";
@@ -62,12 +55,12 @@ std::string opToString(OpType type) {
 
 // utils to print
 
-std::ostream &operator<<(std::ostream &os, OpType type) {
+inline std::ostream &operator<<(std::ostream &os, OpType type) {
   os << opToString(type);
   return os;
 }
 
-std::ostream &operator<<(std::ostream &os, FVMLocation loc) {
+inline std::ostream &operator<<(std::ostream &os, FVMLocation loc) {
   switch (loc) {
   case FVMLocation::CellCenter:
     os << "CellCenter";
@@ -82,7 +75,7 @@ std::ostream &operator<<(std::ostream &os, FVMLocation loc) {
   return os;
 }
 
-std::ostream &operator<<(std::ostream &os, const RPNNode &node) {
+inline std::ostream &operator<<(std::ostream &os, const RPNNode &node) {
   os << "RPNNode: Type=" << node.type << ", Rows=" << node.rows
      << ", Cols=" << node.cols << ", Location="
      << ((node.location == FVMLocation::CellCenter)   ? "CellCenter"

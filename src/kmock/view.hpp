@@ -12,6 +12,8 @@
 
 namespace Kokkos {
 
+template <typename T1, typename T2> using pair = std::pair<T1, T2>;
+
 // Same sentinel idea as std::dynamic_extent / Kokkos::dynamic_extent.
 inline constexpr std::size_t dynamic_extent =
     std::numeric_limits<std::size_t>::max();

@@ -1,11 +1,11 @@
 #pragma once
 #include "mesh/item_id.hpp"
-#include "mesh/per_item_array.hpp"
+#include "mesh/per_item_vector.hpp"
 #include <vector>
 
-template <ItemType itemType, typename DataType> class PerItemArrayBuilder {
+template <ItemType itemType, typename DataType> class PerItemVectorBuilder {
 public:
-  PerItemArrayBuilder() = default;
+  PerItemVectorBuilder() = default;
 
   // Raw pointers + size structure for localized/GPU iteration bounds
   std::vector<size_t> offsets;
@@ -23,16 +23,16 @@ public:
   // Number of elements/rows stored inside this structure
   size_t size() const { return offsets.empty() ? 0 : offsets.size() - 1; }
 
-  PerItemArray<itemType, DataType> build() {
-    return PerItemArray<itemType, DataType>(offsets, data);
+  PerItemVector<itemType, DataType> build() {
+    return PerItemVector<itemType, DataType>(offsets, data);
   }
 };
 
 template <typename DataType>
-using CellArrayBuilder = PerItemArrayBuilder<ItemType::cell, DataType>;
+using CellVectorBuilder = PerItemVectorBuilder<ItemType::cell, DataType>;
 
 template <typename DataType>
-using FaceArrayBuilder = PerItemArrayBuilder<ItemType::face, DataType>;
+using FaceVectorBuilder = PerItemVectorBuilder<ItemType::face, DataType>;
 
 template <typename DataType>
-using NodeArrayBuilder = PerItemArrayBuilder<ItemType::node, DataType>;
+using NodeVectorBuilder = PerItemVectorBuilder<ItemType::node, DataType>;

@@ -28,7 +28,7 @@ const FaceValue<double> Mesh::faceSurfaces() {
   return *m_face_surface;
 };
 
-double Mesh::_computeVolume(ItemArray<NodeId> nodes) const {
+double Mesh::_computeVolume(ItemValues<NodeId> nodes) const {
   double res = 0.0;
   if (nodes.size == 1)
     return 1;

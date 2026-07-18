@@ -11,7 +11,7 @@ private:
   std::shared_ptr<CellValue<double>> m_cell_volumes;
   std::shared_ptr<FaceValue<double>> m_face_surface;
 
-  double _computeVolume(ItemArray<NodeId> nodes) const;
+  double _computeVolume(ItemValues<NodeId> nodes) const;
 
 public:
   Geometry geometry;
