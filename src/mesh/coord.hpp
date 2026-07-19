@@ -2,8 +2,10 @@
 
 #include "kmock/view.hpp"
 #include "mesh/dimension.hpp"
+#include "mesh/item_values.hpp"
 #include <cassert>
 #include <cmath>
+#include <iostream>
 #include <ostream>
 
 class Coord {
@@ -12,9 +14,10 @@ class Coord {
 
 private:
   double data[3];
-  Dimension dimension;
 
 public:
+  const Dimension dimension;
+
   Coord(Kokkos::View<double *> view) : data{}, dimension(view.extent(0)) {
     data[0] = view(0);
     if (view.extent(0) > 1)
@@ -22,6 +25,8 @@ public:
     if (view.extent(1) > 2)
       data[2] = view(2);
   }
+
+  Coord(ItemValues<double> items) : Coord(items.view) {}
 
   Coord(double v[3], Dimension dim) : dimension(dim) {
     for (int i = 0; i < 3; i++)
@@ -31,6 +36,23 @@ public:
     data[0] = 0;
     data[1] = 0;
     data[2] = 0;
+  }
+
+  double length() const {
+    double res = 0;
+    for (int d = 0; d < dimension; d++)
+      res += (data[d] * data[d]);
+    return std::sqrt(res);
+  }
+
+  double &x() { return data[0]; }
+  double &y() {
+    assert(dimension > Dimension::one);
+    return data[1];
+  }
+  double &z() {
+    assert(dimension > Dimension::two);
+    return data[2];
   }
 
   double x() const { return data[0]; }
@@ -123,7 +145,42 @@ public:
     }
     return *this;
   }
+
+  Coord &operator*=(double scalar) {
+    for (int i = 0; i < dimension; i++) {
+      data[i] *= scalar;
+    }
+    return *this;
+  }
+
+  Coord &operator/=(double scalar) {
+    assert(scalar != 0);
+    for (int i = 0; i < dimension; i++) {
+      data[i] /= scalar;
+    }
+    return *this;
+  }
+
+  Coord normalized() const { return (*this) / length(); }
 };
+
+inline double dot(const Coord &a, const Coord &b) {
+  assert(a.dimension == b.dimension);
+  double result = 0.0;
+  for (int i = 0; i < a.dimension; i++) {
+    result += a[i] * b[i];
+  }
+  return result;
+}
+
+inline Coord cross(const Coord &a, const Coord &b) {
+  assert(a.dimension == Dimension::three && b.dimension == Dimension::three);
+  double result[3];
+  result[0] = a.y() * b.z() - a.z() * b.y();
+  result[1] = a.z() * b.x() - a.x() * b.z();
+  result[2] = a.x() * b.y() - a.y() * b.x();
+  return Coord(result, Dimension::three);
+}
 
 inline std::ostream &operator<<(std::ostream &os, const Coord &coord) {
   os << "[";

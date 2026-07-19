@@ -14,7 +14,7 @@ public:
   size_t size;
 
   iterator begin() const { return {view, 0}; }
-  iterator end() const { return {view, view.extent(0)}; }
+  iterator end() const { return {view, size}; }
 
   auto rbegin() const { return std::reverse_iterator(begin()); }
   auto rend() const { return std::reverse_iterator(end()); }

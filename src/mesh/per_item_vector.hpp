@@ -28,6 +28,14 @@ public:
     auto sub = Kokkos::subview(data, Kokkos::pair(from, to));
     return ItemValues<DataType>(sub);
   }
+
+  const ItemValues<DataType> operator[](ItemIdT<itemType> row_idx) const {
+    size_t offset_id = row_idx;
+    auto from = offsets(offset_id);
+    auto to = offsets(offset_id + 1);
+    auto sub = Kokkos::subview(data, Kokkos::pair(from, to));
+    return ItemValues<DataType>(sub);
+  }
 };
 
 template <typename DataType>

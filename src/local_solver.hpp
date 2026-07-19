@@ -79,10 +79,18 @@ public:
     MatrixView grad_view(thread_scratchpad + scratch_ptr, op.rows, op.cols,
                          numFaces, op.location);
     grad_view.fill(0.0);
-    double distance = 1.0;
 
-    for (int faceId = 0; faceId < numFaces; ++faceId) {
-      double normal = (faceId % 2 == 0) ? -1.0 : 1.0;
+    Coord bary(mesh.cellBarycenters()[cellId]);
+
+    for (int curFace = 0; curFace < numFaces; ++curFace) {
+      FaceId faceId = mesh.topology.getCellFaces(cellId)[curFace];
+      Coord normalVec = mesh.faceNormal(cellId, faceId).normalized();
+      assert(mesh.geometry.dimension == Dimension::one);
+      double normal = normalVec.x();
+
+      CellId neighbourCellId = mesh.topology.getCellNeighbour(cellId, curFace);
+      Coord otherBary(mesh.cellBarycenters()[neighbourCellId]);
+      double distance = otherBary.distance(bary);
 
       // we approximate the gradient as
       // normal . (u_neighbour - u_cell) / distance
@@ -93,15 +101,16 @@ public:
           EquationsMatrix cell_mat =
               cell_view.cellEquations(r, c); // CellCenter
 
-          Equation eq_grad = grad_mat.getEquation(faceId);
+          Equation eq_grad = grad_mat.getEquation(curFace);
           Equation eq_cell = cell_mat.getEquation(0);
 
           eq_grad.self() = -normal * eq_cell.self() / distance;
           eq_grad.constant() = normal * eq_cell.constant() / distance;
-          eq_grad.neighbor(faceId) = normal * eq_cell.self() / distance;
+          eq_grad.neighbor(curFace) = normal * eq_cell.self() / distance;
         }
       }
     }
+
     if (debug) {
       std::cout << "--- Debug: Gradient Operator ---\n";
       std::cout << "CellCenter Input:\n";
@@ -126,7 +135,7 @@ public:
                          numFaces, op.location);
     cell_view.fill(0.0);
 
-    double area = 1.0;
+    double area = mesh.cellVolumes()[cellId];
 
     // divergence is approximated as
     // sum(normal * u_face) / area
@@ -136,9 +145,14 @@ public:
             faces_view.cellEquations(r, c);                      // FaceCenter
         EquationsMatrix out_mat = cell_view.cellEquations(r, c); // CellCenter
         Equation eq_out = out_mat.getEquation(0);
-        for (int face_idx = 0; face_idx < numFaces; ++face_idx) {
-          const Equation eq_face = face_mat.getEquation(face_idx);
-          double normal = (face_idx % 2 == 0) ? -1.0 : 1.0;
+        for (int curFace = 0; curFace < numFaces; ++curFace) {
+          const Equation eq_face = face_mat.getEquation(curFace);
+
+          FaceId faceId = mesh.topology.getCellFaces(cellId)[curFace];
+          Coord normalVec = mesh.faceNormal(cellId, faceId).normalized();
+          assert(mesh.geometry.dimension == Dimension::one);
+          double normal = normalVec.x();
+
           for (int comp = 0; comp < eq_out.size(); ++comp) {
             eq_out[comp] += normal * eq_face[comp];
           }

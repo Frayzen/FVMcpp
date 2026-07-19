@@ -37,13 +37,17 @@ public:
     }
   }
 
-  auto getCellFaces(CellId cellId) { return cell_to_faces[cellId]; }
+  ItemValues<FaceId> getCellFaces(CellId cellId) {
+    return cell_to_faces[cellId];
+  }
 
   OrderedItemValues<NodeId> getFaceNodes(CellId cellId, FaceId faceId) {
     auto nodes = face_to_nodes[faceId];
     return OrderedItemValues<NodeId>(nodes, face_to_cells[faceId][0] == cellId);
   }
-  auto getUnorderedFaceNodes(FaceId faceId) { return face_to_nodes[faceId]; }
+  ItemValues<NodeId> getUnorderedFaceNodes(FaceId faceId) const {
+    return face_to_nodes[faceId];
+  }
 
   ItemValues<ItemIdT<ItemType::node>> getCellNodes(CellId cellId) {
     if (cell_to_nodes)
@@ -65,6 +69,19 @@ public:
 
     cell_to_nodes = std::make_shared<CellVector<NodeId>>(ctn_builder.build());
     return (*cell_to_nodes)[cellId];
+  }
+
+  auto getFaceCells(FaceId faceId) const {
+    auto res = face_to_cells[faceId];
+    res.size = (res[1] == EmptyItem) ? 1 : 2;
+    return res;
+  }
+
+  auto getCellNeighbour(CellId cellId, size_t i) {
+    auto cells = getFaceCells(getCellFaces(cellId)[i]);
+    if (cells[0] == cellId)
+      return cells[1];
+    return cells[0];
   }
 
   friend class TopologyBuilder;

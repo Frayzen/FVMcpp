@@ -36,19 +36,33 @@ int main() {
 
   Mesh mesh = createCartesianGrid({0}, {3}, {3});
 
-  auto res = mesh.cellBarycenter();
-  (void)res;
+  // for (CellId cellId = 0; cellId < mesh.topology.numCells(); cellId++) {
+  //   auto bary = Coord(mesh.cellBarycenters()[cellId]);
+  //   int i = 0;
+  //   for (auto faceId : mesh.topology.getCellFaces(cellId)) {
+  //     auto normal = mesh.faceNormal(cellId, faceId);
+  //     std::cout << normal.normalized() << std::endl;
+  //     auto otherId = mesh.topology.getCellNeighbour(cellId, i);
+  //     if (cellId == 1) {
 
-  // auto m = matRows({{1.0, 0.0}, {0.0, -1.0}});
+  //       auto other = Coord(mesh.cellBarycenters()[otherId]);
+  //       auto dist = other.distance(bary);
+  //       std::cout << "DIST " << otherId << " " << dist << std::endl;
+  //       i++;
+  //     }
+  //   }
+  // }
 
-  // auto u = createUnknown(1, 2, FVMLocation ::CellCenter);
-  // auto pde_system = u + div(grad(m * u)) - vec({1.0, 2.0});
-  // auto [global_data, rpn_pipeline] = pde_system.create();
-  // double data[1024];
-  // FVMSolver solver(rpn_pipeline, mesh);
-  // LocalSolver context(mesh, 1, 1, data);
-  // MatrixView final_view = solver.solveLocalCell(context, global_data);
-  // (void)final_view;
+  auto m = matRows({{1.0, 0.0}, {0.0, -1.0}});
+
+  auto u = createUnknown(1, 2, FVMLocation ::CellCenter);
+  auto pde_system = u + div(grad(m * u)) - vec({1.0, 2.0});
+  auto [global_data, rpn_pipeline] = pde_system.create();
+  double data[1024];
+  FVMSolver solver(rpn_pipeline, mesh);
+  LocalSolver context(mesh, 1, 1, data);
+  MatrixView final_view = solver.solveLocalCell(context, global_data);
+  (void)final_view;
 
   std::cout << "[Main] Pipeline test sequence run terminated successfully.\n ";
   return 0;

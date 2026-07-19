@@ -14,6 +14,10 @@ private:
   std::shared_ptr<CellArray<double>> m_cell_barycenter;
   std::shared_ptr<FaceArray<double>> m_face_barycenter;
 
+  std::shared_ptr<FaceArray<double>> m_face_normals;
+
+  Coord _computeNormal(FaceId faceId, Coord bary) const;
+
   double _computeVolume(ItemValues<NodeId> nodes) const;
   Coord _computeBarycenter(ItemValues<NodeId> nodes) const;
 
@@ -31,8 +35,11 @@ public:
   const CellValue<double> cellVolumes();
   const FaceValue<double> faceSurfaces();
 
-  const CellArray<double> cellBarycenter();
-  const FaceArray<double> faceBarycenter();
+  const CellArray<double> cellBarycenters();
+  const FaceArray<double> faceBarycenters();
+
+  const FaceArray<double> faceUndirectionnedNormals();
+  const Coord faceNormal(CellId &cellId, FaceId &faceId);
 };
 
 Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,

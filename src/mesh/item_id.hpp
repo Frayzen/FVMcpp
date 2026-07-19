@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <limits>
+
 enum class ItemType {
   node = 0,
   edge = 1,
@@ -64,3 +66,5 @@ using NodeId = ItemIdT<ItemType::node>;
 using EdgeId = ItemIdT<ItemType::edge>;
 using FaceId = ItemIdT<ItemType::face>;
 using CellId = ItemIdT<ItemType::cell>;
+
+constexpr auto EmptyItem = std::numeric_limits<NodeId::base_type>::max();

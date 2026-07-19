@@ -1,4 +1,5 @@
 #include "mesh/mesh.hpp"
+#include "mesh/coord.hpp"
 #include "mesh/dimension.hpp"
 #include "mesh/item_id.hpp"
 #include "mesh/topology.hpp"
@@ -28,7 +29,7 @@ const FaceValue<double> Mesh::faceSurfaces() {
   return *m_face_surface;
 };
 
-const FaceArray<double> Mesh::faceBarycenter() {
+const FaceArray<double> Mesh::faceBarycenters() {
   if (m_face_barycenter)
     return *m_face_barycenter;
   m_face_barycenter = std::make_shared<FaceArray<double>>(topology.numFaces(),
@@ -41,7 +42,7 @@ const FaceArray<double> Mesh::faceBarycenter() {
   return *m_face_barycenter;
 };
 
-const CellArray<double> Mesh::cellBarycenter() {
+const CellArray<double> Mesh::cellBarycenters() {
   if (m_cell_barycenter)
     return *m_cell_barycenter;
   m_cell_barycenter = std::make_shared<CellArray<double>>(topology.numCells(),
@@ -53,6 +54,51 @@ const CellArray<double> Mesh::cellBarycenter() {
   }
   return *m_cell_barycenter;
 };
+
+const FaceArray<double> Mesh::faceUndirectionnedNormals() {
+  if (m_face_normals)
+    return *m_face_normals;
+  m_face_normals = std::make_shared<FaceArray<double>>(topology.numFaces(),
+                                                       geometry.dimension);
+  for (FaceId faceId = 0; faceId < topology.numFaces(); faceId++) {
+    CellId cellId = topology.getFaceCells(faceId)[0];
+    Coord bary = cellBarycenters()[cellId];
+    auto res = _computeNormal(faceId, bary);
+    for (int i = 0; i < geometry.dimension; i++)
+      (*m_face_normals)[faceId][i] = res[i];
+  }
+  return *m_face_normals;
+};
+
+const Coord Mesh::faceNormal(CellId &cellId, FaceId &faceId) {
+  auto normal = Coord(faceUndirectionnedNormals()[faceId]);
+  auto faceCells = topology.getFaceCells(faceId);
+  assert(faceCells[0] == cellId || faceCells[1] == cellId);
+  auto coeff = (faceCells[0] == cellId) ? 1 : -1;
+  return normal * coeff;
+}
+
+Coord Mesh::_computeNormal(FaceId faceId, Coord bary) const {
+  auto nodes = topology.getUnorderedFaceNodes(faceId);
+  auto firstCoord = Coord(geometry[nodes[0]]);
+  switch (nodes.size) {
+  case 1:
+    return firstCoord - bary;
+  case 2: {
+    auto secondCoord = geometry[nodes[1]];
+    auto faceVec = firstCoord - secondCoord;
+    auto center = (firstCoord + secondCoord) / 2;
+    auto xval = faceVec.x();
+    faceVec.x() = -faceVec.y();
+    faceVec.y() = xval;
+    if (dot(faceVec, bary - center) < 0)
+      faceVec *= -1;
+    return faceVec;
+  }
+  default:
+    assert(false && "3d not implemented");
+  }
+}
 
 double Mesh::_computeVolume(ItemValues<NodeId> nodes) const {
   double res = 0.0;

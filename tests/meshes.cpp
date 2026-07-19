@@ -29,7 +29,7 @@ TEST_CASE("Mesh generation - 1D Grid", "[Mesh Generations]") {
   }
 
   SECTION("Face barycenters") {
-    auto fBary = mesh.faceBarycenter();
+    auto fBary = mesh.faceBarycenters();
     REQUIRE(fBary(0, 0) == Approx(0.0));
     REQUIRE(fBary(1, 0) == Approx(0.5));
     REQUIRE(fBary(2, 0) == Approx(1.0));
@@ -38,7 +38,7 @@ TEST_CASE("Mesh generation - 1D Grid", "[Mesh Generations]") {
   }
 
   SECTION("Cell barycenters") {
-    auto cBary = mesh.cellBarycenter();
+    auto cBary = mesh.cellBarycenters();
     REQUIRE(cBary(0, 0) == Approx(0.25));
     REQUIRE(cBary(1, 0) == Approx(0.75));
     REQUIRE(cBary(2, 0) == Approx(1.25));
@@ -84,7 +84,7 @@ TEST_CASE("Mesh generation - 2D Grid", "[Mesh Generations]") {
   }
 
   SECTION("Cell barycenters") {
-    auto cBary = mesh.cellBarycenter();
+    auto cBary = mesh.cellBarycenters();
     REQUIRE(cBary(0, 0) == Approx(0.5));
     REQUIRE(cBary(0, 1) == Approx(0.5));
   }
