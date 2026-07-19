@@ -1,9 +1,9 @@
-#include "expression.hpp"
+#include "matrix/matrix_view.hpp"
 #include "mesh/mesh.hpp"
+#include "solver/expression.hpp"
+#include "solver/solver.hpp"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
-
-#include <solver.hpp>
 
 struct StencilRes {
   double self = 0;

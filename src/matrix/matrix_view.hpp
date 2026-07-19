@@ -1,6 +1,6 @@
 #pragma once
 #include "equation_matrix.hpp"
-#include "rpn_node.hpp"
+#include "solver/rpn_node.hpp"
 #include <cassert>
 
 class MatrixView {

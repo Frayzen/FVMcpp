@@ -1,9 +1,9 @@
 #include "mesh/mesh.hpp"
 #include "mesh/coord.hpp"
 #include "mesh/dimension.hpp"
-#include "mesh/item_id.hpp"
-#include "mesh/topology.hpp"
-#include "mesh/topology_builder.hpp"
+#include "mesh/mesh_items/item_id.hpp"
+#include "mesh/topology/topology.hpp"
+#include "mesh/topology/topology_builder.hpp"
 #include <algorithm>
 #include <map>
 #include <memory>

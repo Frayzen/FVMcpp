@@ -1,7 +1,7 @@
 #pragma once
-#include "mesh/item_id.hpp"
-#include "mesh/per_item_vector_builder.hpp"
-#include "mesh/topology.hpp"
+#include "mesh/mesh_items/item_id.hpp"
+#include "mesh/mesh_items/per_item_vector_builder.hpp"
+#include "mesh/topology/topology.hpp"
 #include <cassert>
 
 class TopologyBuilder {

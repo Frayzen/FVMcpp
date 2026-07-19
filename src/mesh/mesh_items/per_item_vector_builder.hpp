@@ -1,6 +1,6 @@
 #pragma once
-#include "mesh/item_id.hpp"
-#include "mesh/per_item_vector.hpp"
+#include "mesh/mesh_items/item_id.hpp"
+#include "mesh/mesh_items/per_item_vector.hpp"
 #include <vector>
 
 template <ItemType itemType, typename DataType> class PerItemVectorBuilder {

@@ -1,8 +1,8 @@
 #pragma once
-#include "mesh/item_id.hpp"
-#include "mesh/per_item_array.hpp"
-#include "mesh/per_item_vector.hpp"
-#include "mesh/per_item_vector_builder.hpp"
+#include "mesh/mesh_items/item_id.hpp"
+#include "mesh/mesh_items/per_item_array.hpp"
+#include "mesh/mesh_items/per_item_vector.hpp"
+#include "mesh/mesh_items/per_item_vector_builder.hpp"
 #include <cassert>
 #include <iostream>
 #include <memory>

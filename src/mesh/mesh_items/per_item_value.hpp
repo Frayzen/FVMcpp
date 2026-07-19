@@ -1,6 +1,6 @@
 #pragma once
 #include "item_id.hpp"
-#include "mesh/per_item_array.hpp"
+#include "mesh/mesh_items/per_item_array.hpp"
 
 template <ItemType itemType, typename DataType>
 class PerItemValue : public PerItemArray<itemType, DataType> {

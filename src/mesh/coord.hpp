@@ -2,7 +2,7 @@
 
 #include "kmock/view.hpp"
 #include "mesh/dimension.hpp"
-#include "mesh/item_values.hpp"
+#include "mesh/mesh_items/item_values.hpp"
 #include <cassert>
 #include <cmath>
 #include <iostream>

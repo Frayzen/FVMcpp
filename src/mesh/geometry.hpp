@@ -3,7 +3,7 @@
 #include "kmock/view.hpp"
 #include "mesh/coord.hpp"
 #include "mesh/dimension.hpp"
-#include "mesh/item_id.hpp"
+#include "mesh/mesh_items/item_id.hpp"
 #include <cassert>
 
 class Geometry {

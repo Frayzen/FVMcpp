@@ -1,7 +1,7 @@
 #pragma once
 #include "item_id.hpp"
 #include "kmock/view.hpp"
-#include "mesh/item_values.hpp"
+#include "mesh/mesh_items/item_values.hpp"
 
 template <ItemType itemType, typename DataType> class PerItemArray {
 public:

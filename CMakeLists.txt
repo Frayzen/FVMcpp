@@ -1,34 +1,23 @@
 cmake_minimum_required(VERSION 3.10)
 
 project(FlimFVM)
-file(GLOB_RECURSE sources ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
 
-file(GLOB_RECURSE tests ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp)
+include(CTest)
 
-# find_package(Kokkos REQUIRED)
+add_compile_options(-Wall -Wextra -Werror -pedantic -std=c++20)
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+  add_compile_options(-g -O0)
+endif()
 
-add_library(FlimFVM ${sources})
-target_include_directories(FlimFVM PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_compile_options(FlimFVM PUBLIC -Wall -Wextra -Werror -pedantic
-                                      -std=c++20)
+add_subdirectory(src)
+add_subdirectory(tests)
 
 add_executable(main main.cpp)
 target_link_libraries(main FlimFVM)
 
-find_package(Catch2 REQUIRED)
-
-add_executable(tests ${tests})
-target_include_directories(tests PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(tests PRIVATE Catch2::Catch2WithMain FlimFVM)
-
-include(CTest)
-include(Catch)
-
-catch_discover_tests(tests DISCOVERY_MODE POST_BUILD)
-
 add_custom_target(
   check
   COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure
-  DEPENDS tests
+  DEPENDS unit_tests
   WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
   USES_TERMINAL)

@@ -1,10 +1,10 @@
-#include "expression.hpp"
 #include "mesh/mesh.hpp"
+#include "solver/expression.hpp"
+#include "solver/rpn_node.hpp"
+#include "solver/solver.hpp"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
-
-#include <solver.hpp>
 
 TEST_CASE("Non-unit mesh values", "[non-unit-mesh][values]") {
   SECTION("Laplacian scales with dx") {

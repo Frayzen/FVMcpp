@@ -1,7 +1,7 @@
 #pragma once
 #include "mesh/geometry.hpp"
-#include "mesh/per_item_value.hpp"
-#include "mesh/topology.hpp"
+#include "mesh/mesh_items/per_item_value.hpp"
+#include "mesh/topology/topology.hpp"
 #include <cassert>
 #include <memory>
 #include <vector>
