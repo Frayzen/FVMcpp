@@ -4,6 +4,12 @@ namespace Kokkos {
 
 template <class T, size_t N> struct Array {
 public:
+  /**
+   * The elements of this C array shall not be accessed directly. The data
+   * member has to be declared public to enable aggregate initialization as for
+   * std::array. We mark it as private in the documentation.
+   * @private
+   */
   T m_internal_implementation_private_member_data[N];
 
 public:
