@@ -9,6 +9,8 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
   add_compile_options(-g -O0)
 endif()
 
+find_package(Eigen3 REQUIRED)
+
 add_subdirectory(src)
 add_subdirectory(tests)
 

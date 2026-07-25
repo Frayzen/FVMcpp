@@ -12,7 +12,7 @@ const CellValue<double> Mesh::cellVolumes() {
   if (m_cell_volumes)
     return *m_cell_volumes;
   m_cell_volumes = std::make_shared<CellValue<double>>(topology.numCells());
-  for (CellId cellId = 0; cellId < topology.numCells(); cellId++) {
+  for (CellId cellId : topology.cells()) {
     (*m_cell_volumes)[cellId] = _computeVolume(topology.getCellNodes(cellId));
   }
   return *m_cell_volumes;

@@ -1,7 +1,7 @@
 #include "mesh/mesh.hpp"
-#include "solver/expression.hpp"
-#include "solver/rpn_node.hpp"
-#include "solver/solver.hpp"
+#include "assembler/expression.hpp"
+#include "assembler/rpn_node.hpp"
+#include "assembler/solver.hpp"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -19,7 +19,7 @@ TEST_CASE("Non-unit mesh values", "[non-unit-mesh][values]") {
     LocalSolver context(mesh, 1, 1, data);
 
     // Interior cell
-    MatrixView view = solver.solveLocalCell(context, global_data);
+    MatrixView view = solver.assembleLocalCell(context, global_data);
 
     auto eqs = view.cellEquations(0, 0);
     REQUIRE(eqs.getTotalEquations() == 1);
@@ -43,7 +43,7 @@ TEST_CASE("Non-unit mesh values", "[non-unit-mesh][values]") {
     FVMSolver solver(pipeline, mesh);
     LocalSolver context(mesh, 1, 1, data);
 
-    MatrixView view = solver.solveLocalCell(context, global_data);
+    MatrixView view = solver.assembleLocalCell(context, global_data);
 
     auto eqs = view.cellEquations(0, 0);
     REQUIRE(eqs.getTotalEquations() == 1);
@@ -67,7 +67,7 @@ TEST_CASE("Non-unit mesh values", "[non-unit-mesh][values]") {
     FVMSolver solver(pipeline, mesh);
     LocalSolver context(mesh, 1, 1, data);
 
-    MatrixView view = solver.solveLocalCell(context, global_data);
+    MatrixView view = solver.assembleLocalCell(context, global_data);
 
     auto eqs = view.cellEquations(0, 0);
     REQUIRE(eqs.getTotalEquations() == 1);

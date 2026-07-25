@@ -50,7 +50,7 @@ set(FVMLibraries
     PARENT_SCOPE)
 
 add_library(FlimFVM INTERFACE)
-target_link_libraries(FlimFVM INTERFACE ${FVMLibraries})
+target_link_libraries(FlimFVM INTERFACE ${FVMLibraries} Eigen3::Eigen)
 
 # Print summary
 message(DEBUG "Found FVM libraries: ${FVMLibraries}")

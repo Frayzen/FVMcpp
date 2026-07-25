@@ -1,28 +1,37 @@
 #pragma once
 #include "mesh/mesh_items/item_id.hpp"
 #include "mesh/mesh_items/per_item_array.hpp"
+#include "mesh/mesh_items/per_item_value.hpp"
 #include "mesh/mesh_items/per_item_vector.hpp"
-#include "mesh/mesh_items/per_item_vector_builder.hpp"
 #include <cassert>
 #include <iostream>
 #include <memory>
+#include <ranges>
 
 class Topology {
 private:
   FaceArray<CellId> face_to_cells;
+
+  std::shared_ptr<FaceValue<BoundFaceId>> face_to_bound_face;
+  std::shared_ptr<BoundFaceValue<FaceId>> bound_face_to_face;
+  void _buildBoundFaceIds();
 
 public:
   CellVector<FaceId> cell_to_faces;
   FaceVector<NodeId> face_to_nodes;
 
   std::shared_ptr<CellVector<NodeId>> cell_to_nodes;
+
   const int nbNodes;
 
   Topology(int nbNodes) : nbNodes(nbNodes) {}
 
   size_t numCells() const { return cell_to_faces.size(); }
+  auto cells() const { return std::views::iota(CellId{0}, numCells()); }
   size_t numFaces() const { return face_to_nodes.size(); }
+  auto faces() const { return std::views::iota(FaceId{0}, numFaces()); }
   size_t numNodes() const { return nbNodes; }
+  auto nodes() const { return std::views::iota(NodeId{0}, numNodes()); }
   template <ItemType itemType> constexpr size_t numItems() {
     switch (itemType) {
     case ItemType::cell:
@@ -37,52 +46,17 @@ public:
     }
   }
 
-  ItemValues<FaceId> getCellFaces(CellId cellId) {
-    return cell_to_faces[cellId];
-  }
+  ItemValues<FaceId> getCellFaces(CellId cellId);
+  OrderedItemValues<NodeId> getFaceNodes(CellId cellId, FaceId faceId);
+  ItemValues<NodeId> getUnorderedFaceNodes(FaceId faceId) const;
+  ItemValues<ItemIdT<ItemType::node>> getCellNodes(CellId cellId);
+  ItemValues<CellId> getFaceCells(FaceId faceId) const;
+  CellId getCellNeighbour(CellId cellId, size_t i);
 
-  OrderedItemValues<NodeId> getFaceNodes(CellId cellId, FaceId faceId) {
-    auto nodes = face_to_nodes[faceId];
-    return OrderedItemValues<NodeId>(nodes, face_to_cells[faceId][0] == cellId);
-  }
-  ItemValues<NodeId> getUnorderedFaceNodes(FaceId faceId) const {
-    return face_to_nodes[faceId];
-  }
-
-  ItemValues<ItemIdT<ItemType::node>> getCellNodes(CellId cellId) {
-    if (cell_to_nodes)
-      return (*cell_to_nodes)[cellId];
-    auto ctn_builder = CellVectorBuilder<NodeId>();
-
-    for (CellId cellId = 0; cellId < numCells(); cellId++) {
-      std::vector<NodeId> nodes;
-      auto cellFaces = getCellFaces(cellId);
-      for (FaceId faceId : cellFaces) {
-        auto faceNodes = getFaceNodes(cellId, faceId);
-        assert(faceNodes.size <= 2 && "Do not support 3d dimension");
-        auto start = faceNodes.size - 1;
-        for (size_t i = start; i < faceNodes.size; i++)
-          nodes.push_back(faceNodes[i]);
-      }
-      ctn_builder.appendRow(nodes);
-    }
-
-    cell_to_nodes = std::make_shared<CellVector<NodeId>>(ctn_builder.build());
-    return (*cell_to_nodes)[cellId];
-  }
-
-  auto getFaceCells(FaceId faceId) const {
-    auto res = face_to_cells[faceId];
-    res.size = (res[1] == EmptyItem) ? 1 : 2;
-    return res;
-  }
-
-  auto getCellNeighbour(CellId cellId, size_t i) {
-    auto cells = getFaceCells(getCellFaces(cellId)[i]);
-    if (cells[0] == cellId)
-      return cells[1];
-    return cells[0];
-  }
+  bool isBoundaryFace(FaceId faceId) const;
+  const FaceValue<BoundFaceId> &getFaceToBoundFace();
+  const BoundFaceValue<FaceId> &getBoundFaceToFace();
+  size_t numBoundaryFaces();
 
   friend class TopologyBuilder;
 };
@@ -100,34 +74,4 @@ std::ostream &printRange(std::ostream &os, const R &r) {
   return os << ']';
 }
 
-inline std::ostream &operator<<(std::ostream &os, Topology &topo) {
-  os << "Topology\n";
-  os << "========\n";
-
-  os << "Cells     : " << topo.numCells() << '\n';
-  os << "Faces     : " << topo.numFaces() << '\n';
-  os << "Nodes     : " << topo.numNodes() << "\n\n";
-
-  os << "Cell -> Faces\n";
-  for (CellId c = 0; c < topo.numCells(); ++c) {
-    os << "  Cell " << c << " : ";
-    printRange(os, topo.getCellFaces(c));
-    os << '\n';
-  }
-
-  os << "\nFace -> Nodes\n";
-  for (FaceId f = 0; f < topo.numFaces(); ++f) {
-    os << "  Face " << f << " : ";
-    printRange(os, topo.getUnorderedFaceNodes(f));
-    os << '\n';
-  }
-
-  os << "\nCell -> Nodes\n";
-  for (CellId c = 0; c < topo.numCells(); ++c) {
-    os << "  Cell " << c << " : ";
-    printRange(os, topo.getCellNodes(c));
-    os << '\n';
-  }
-
-  return os;
-}
+std::ostream &operator<<(std::ostream &os, Topology &topo);

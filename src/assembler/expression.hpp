@@ -67,9 +67,7 @@ Expression matCols(std::vector<std::vector<double>> values);
 
 Expression matRows(std::vector<std::vector<double>> values);
 
-Expression vec(int rows, std::initializer_list<double> values);
-
-Expression vec(std::vector<double> values);
+Expression vec(std::initializer_list<double> values);
 
 FVMLocation checkLocations(Expression &a, Expression &b);
 

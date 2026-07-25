@@ -40,10 +40,7 @@ Expression matRows(std::vector<std::vector<double>> values) {
                     UNKNOWN_DIM, FVMLocation::Unknown, res);
 }
 
-Expression vec(int rows, std::initializer_list<double> values) {
-  return mat(rows, 1, values);
-}
-Expression vec(std::vector<double> values) {
+Expression vec(std::initializer_list<double> values) {
   return mat(values.size(), 1, values);
 }
 

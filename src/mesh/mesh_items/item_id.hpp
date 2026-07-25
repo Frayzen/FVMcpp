@@ -8,6 +8,11 @@ enum class ItemType {
   edge = 1,
   face = 2,
   cell = 3,
+
+  boundary_node = 4,
+  boundary_edge = 5,
+  boundary_face = 6,
+  boundary_cell = 7,
 };
 
 template <ItemType item_type> class ItemIdT {
@@ -66,5 +71,10 @@ using NodeId = ItemIdT<ItemType::node>;
 using EdgeId = ItemIdT<ItemType::edge>;
 using FaceId = ItemIdT<ItemType::face>;
 using CellId = ItemIdT<ItemType::cell>;
+
+using BoundNodeId = ItemIdT<ItemType::boundary_node>;
+using BoundEdgeId = ItemIdT<ItemType::boundary_edge>;
+using BoundFaceId = ItemIdT<ItemType::boundary_face>;
+using BoundCellId = ItemIdT<ItemType::boundary_cell>;
 
 constexpr auto EmptyItem = std::numeric_limits<NodeId::base_type>::max();

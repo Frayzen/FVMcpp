@@ -11,11 +11,11 @@ public:
   PerItemArray() = default;
   PerItemArray(int amountArray, int arraySize) : data(amountArray, arraySize) {}
 
-  size_t getSize() const { return data.extent(0); }
+  size_t size() const { return data.extent(0); }
   size_t getItemSize() const { return data.extent(1); }
 
   ItemValues<DataType> operator[](ItemIdT<itemType> i) {
-    assert(static_cast<size_t>(i) < getSize());
+    assert(static_cast<size_t>(i) < size());
     auto sub = Kokkos::subview(data, static_cast<size_t>(i), Kokkos::ALL);
     return ItemValues<DataType>(sub);
   }
@@ -24,7 +24,7 @@ public:
   auto end() const { return data.data() + data.size(); }
 
   const ItemValues<DataType> operator[](ItemIdT<itemType> i) const {
-    assert(static_cast<size_t>(i) < getSize());
+    assert(static_cast<size_t>(i) < size());
     auto sub = Kokkos::subview(data, static_cast<size_t>(i), Kokkos::ALL);
     return ItemValues<DataType>(sub);
   }

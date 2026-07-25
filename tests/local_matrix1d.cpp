@@ -1,7 +1,7 @@
 #include "matrix/matrix_view.hpp"
 #include "mesh/mesh.hpp"
-#include "solver/expression.hpp"
-#include "solver/solver.hpp"
+#include "assembler/expression.hpp"
+#include "assembler/solver.hpp"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -40,7 +40,7 @@ void checkRes(std::initializer_list<StencilRes> stencil_initializer,
     double data[1024];                                                         \
     FVMSolver solver(rpn_pipeline, mesh);                                      \
     LocalSolver context(mesh, 1, 1, data);                                     \
-    MatrixView final_view = solver.solveLocalCell(context, global_data);       \
+    MatrixView final_view = solver.assembleLocalCell(context, global_data);       \
     checkRes(outputStencils, final_view);                                      \
   }
 

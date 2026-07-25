@@ -3,10 +3,9 @@
 #include <vector>
 
 // Include your custom header files
-#include "expression.hpp"
 #include "mesh/mesh.hpp"
-#include "rpn_node.hpp"
-#include "solver.hpp"
+#include "assembler/expression.hpp"
+#include "assembler/solver.hpp"
 
 void printRpn(auto rpn, auto datas) {
   // 3. Print the execution order (Stack machine visualization)
@@ -61,7 +60,7 @@ int main() {
   double data[1024];
   FVMSolver solver(rpn_pipeline, mesh);
   LocalSolver context(mesh, 1, 1, data);
-  MatrixView final_view = solver.solveLocalCell(context, global_data);
+  MatrixView final_view = solver.assembleLocalCell(context, global_data);
   (void)final_view;
 
   std::cout << "[Main] Pipeline test sequence run terminated successfully.\n ";

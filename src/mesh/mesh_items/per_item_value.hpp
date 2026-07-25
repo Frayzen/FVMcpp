@@ -28,3 +28,6 @@ using FaceValue = PerItemValue<ItemType::face, DataType>;
 
 template <typename DataType>
 using NodeValue = PerItemValue<ItemType::node, DataType>;
+
+template <typename DataType>
+using BoundFaceValue = PerItemValue<ItemType::boundary_face, DataType>;
