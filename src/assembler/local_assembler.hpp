@@ -20,17 +20,16 @@ class LocalSolver {
   StackDescriptor stack[16];
   int stack_idx;
   double *thread_scratchpad;
-  bool debug;
   Mesh &mesh;
   CellId cellId;
 
 public:
-  LocalSolver(Mesh &m, CellId cellId, int dim, double *thread_scratchpad,
-              bool debug = false)
+  bool debug;
+  LocalSolver(Mesh &m, CellId cellId, int dim, double *thread_scratchpad)
       : numFaces(m.topology.getCellFaces(cellId).size), Dim(dim),
         scratch_ptr(0), stack(), stack_idx(-1),
-        thread_scratchpad(thread_scratchpad), debug(debug), mesh(m),
-        cellId(cellId) {}
+        thread_scratchpad(thread_scratchpad), mesh(m), cellId(cellId),
+        debug(false) {}
 
   void handleVariable(const RPNNode &op) {
     (void)mesh;
@@ -88,9 +87,16 @@ public:
       assert(mesh.geometry.dimension == Dimension::one);
       double normal = normalVec.x();
 
-      CellId neighbourCellId = mesh.topology.getCellNeighbour(cellId, curFace);
-      Coord otherBary(mesh.cellBarycenters()[neighbourCellId]);
-      double distance = otherBary.distance(bary);
+      bool isBoundary = mesh.topology.isBoundaryFace(faceId);
+      double distance;
+      if (isBoundary) {
+        distance = Coord(mesh.faceBarycenters()[faceId]).distance(bary);
+      } else {
+        CellId neighbourCellId =
+            mesh.topology.getCellNeighbour(cellId, curFace);
+        Coord otherBary(mesh.cellBarycenters()[neighbourCellId]);
+        distance = otherBary.distance(bary);
+      }
 
       // we approximate the gradient as
       // normal . (u_neighbour - u_cell) / distance
@@ -106,7 +112,10 @@ public:
 
           eq_grad.self() = -normal * eq_cell.self() / distance;
           eq_grad.constant() = normal * eq_cell.constant() / distance;
-          eq_grad.neighbor(curFace) = normal * eq_cell.self() / distance;
+          if (isBoundary)
+            eq_grad.constant() += 0; // add dirichlet here
+          else
+            eq_grad.neighbor(curFace) = normal * eq_cell.self() / distance;
         }
       }
     }

@@ -1,7 +1,7 @@
 #include "mesh/mesh.hpp"
 #include "assembler/expression.hpp"
 #include "assembler/rpn_node.hpp"
-#include "assembler/solver.hpp"
+#include "assembler/assembler.hpp"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>

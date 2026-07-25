@@ -3,9 +3,9 @@
 #include <vector>
 
 // Include your custom header files
-#include "mesh/mesh.hpp"
+#include "assembler/assembler.hpp"
 #include "assembler/expression.hpp"
-#include "assembler/solver.hpp"
+#include "mesh/mesh.hpp"
 
 void printRpn(auto rpn, auto datas) {
   // 3. Print the execution order (Stack machine visualization)
@@ -57,11 +57,8 @@ int main() {
   auto u = createUnknown(1, 2, FVMLocation ::CellCenter);
   auto pde_system = u + div(grad(m * u)) - vec({1.0, 2.0});
   auto [global_data, rpn_pipeline] = pde_system.create();
-  double data[1024];
   FVMSolver solver(rpn_pipeline, mesh);
-  LocalSolver context(mesh, 1, 1, data);
-  MatrixView final_view = solver.assembleLocalCell(context, global_data);
-  (void)final_view;
+  solver.assemble(global_data);
 
   std::cout << "[Main] Pipeline test sequence run terminated successfully.\n ";
   return 0;

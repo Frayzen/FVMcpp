@@ -52,7 +52,7 @@ void Topology::_buildBoundFaceIds() {
   if (face_to_bound_face && bound_face_to_face)
     return;
   size_t nbBoundary = 0;
-  face_to_bound_face = std::make_shared<FaceValue<BoundFaceId>>(nbBoundary);
+  face_to_bound_face = std::make_shared<FaceValue<BoundFaceId>>(numFaces());
   for (FaceId f : faces()) {
     if (isBoundaryFace(f))
       nbBoundary++;

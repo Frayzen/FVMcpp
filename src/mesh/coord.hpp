@@ -18,6 +18,11 @@ private:
 public:
   const Dimension dimension;
 
+  Coord(const Coord &other) : dimension(other.dimension) {
+    for (int i = 0; i < 3; i++)
+      data[i] = other.data[i];
+  }
+
   Coord(Kokkos::View<double *> view) : data{}, dimension(view.extent(0)) {
     data[0] = view(0);
     if (view.extent(0) > 1)
@@ -74,6 +79,7 @@ public:
     }
     return std::sqrt(r);
   }
+  Coord operator=(const Coord &other) { return Coord(other); }
 
   double &operator[](const Dimension id) {
     assert(id < dimension);

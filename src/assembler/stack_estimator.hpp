@@ -17,3 +17,5 @@ struct FootprintTracker {
 };
 
 size_t computeMaxTemporaryStorage(const std::vector<RPNNode> &rpn_nodes);
+
+int getUnkownSize(std::vector<RPNNode> rpn);

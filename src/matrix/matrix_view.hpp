@@ -1,6 +1,6 @@
 #pragma once
-#include "equation_matrix.hpp"
 #include "assembler/rpn_node.hpp"
+#include "equation_matrix.hpp"
 #include <cassert>
 
 class MatrixView {
@@ -38,7 +38,7 @@ public:
                            num_neighbors, eqs_per_matrix);
   }
 
-  int getNumNeighbors() const { return num_neighbors; }
+  size_t getNumNeighbors() const { return num_neighbors; }
 
   const EquationsMatrix cellEquations(int row, int col) const {
     assert(row >= 0 && row < rows);
