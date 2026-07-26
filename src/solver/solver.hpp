@@ -1,3 +1,4 @@
+#include "assembler/assembler.hpp"
+#include "kmock/view.hpp"
 
-
-class Solver {};
+CellArray<double> solve(const LinearSystemMatrix &mat);

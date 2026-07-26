@@ -9,6 +9,8 @@ public:
   Kokkos::View<std::remove_const_t<DataType> **> data;
 
   PerItemArray() = default;
+  PerItemArray(Kokkos::View<std::remove_const_t<DataType> **> view)
+      : data(view) {};
   PerItemArray(int amountArray, int arraySize) : data(amountArray, arraySize) {}
 
   size_t size() const { return data.extent(0); }

@@ -1,7 +1,7 @@
-#include "mesh/mesh.hpp"
-#include "assembler/expression.hpp"
-#include "assembler/rpn_node.hpp"
 #include "assembler/assembler.hpp"
+#include "mesh/mesh.hpp"
+#include "pde/rpn_node.hpp"
+#include "pde/symbols.hpp"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -11,12 +11,13 @@ TEST_CASE("Non-unit mesh values", "[non-unit-mesh][values]") {
     // Domain length = 6, 3 cells => dx = 2
     Mesh mesh = createCartesianGrid({0}, {6}, {3});
 
-    auto u = createUnknown(1, 1, FVMLocation::CellCenter);
+    Symbols s(mesh);
+    auto u = s.createUnknown();
     auto [global_data, pipeline] = div(grad(u)).create();
 
     double data[1024] = {};
-    FVMSolver solver(pipeline, mesh);
-    LocalSolver context(mesh, 1, 1, data);
+    FVMAssembler solver(pipeline, mesh);
+    LocalAssembler context(mesh, 1, 1, data);
 
     // Interior cell
     MatrixView view = solver.assembleLocalCell(context, global_data);
@@ -36,12 +37,13 @@ TEST_CASE("Non-unit mesh values", "[non-unit-mesh][values]") {
   SECTION("Identity operator unaffected by mesh spacing") {
     Mesh mesh = createCartesianGrid({0}, {10}, {5});
 
-    auto u = createUnknown(1, 1, FVMLocation::CellCenter);
+    Symbols s(mesh);
+    auto u = s.createUnknown();
     auto [global_data, pipeline] = (u + 3.0).create();
 
     double data[1024] = {};
-    FVMSolver solver(pipeline, mesh);
-    LocalSolver context(mesh, 1, 1, data);
+    FVMAssembler solver(pipeline, mesh);
+    LocalAssembler context(mesh, 1, 1, data);
 
     MatrixView view = solver.assembleLocalCell(context, global_data);
 
@@ -60,12 +62,13 @@ TEST_CASE("Non-unit mesh values", "[non-unit-mesh][values]") {
     // dx = 2
     Mesh mesh = createCartesianGrid({0}, {6}, {3});
 
-    auto u = createUnknown(1, 1, FVMLocation::CellCenter);
+    Symbols s(mesh);
+    auto u = s.createUnknown();
     auto [global_data, pipeline] = (u + div(grad(u)) - 5.0).create();
 
     double data[1024] = {};
-    FVMSolver solver(pipeline, mesh);
-    LocalSolver context(mesh, 1, 1, data);
+    FVMAssembler solver(pipeline, mesh);
+    LocalAssembler context(mesh, 1, 1, data);
 
     MatrixView view = solver.assembleLocalCell(context, global_data);
 

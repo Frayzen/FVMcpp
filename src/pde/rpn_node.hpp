@@ -6,11 +6,14 @@
 #include <string>
 
 enum class OpType {
-  Variable,
+  Unknown,
   Constant,
   Matrix,
   Add,
   Sub,
+  SpaceVarX,
+  SpaceVarY,
+  SpaceVarZ,
   Multiply,
   Grad,
   Div,
@@ -31,8 +34,8 @@ struct RPNNode {
 
 inline std::string opToString(OpType type) {
   switch (type) {
-  case OpType::Variable:
-    return "Variable (u)";
+  case OpType::Unknown:
+    return "Unknown (u)";
   case OpType::Constant:
     return "Constant Scalar";
   case OpType::Matrix:
@@ -49,6 +52,12 @@ inline std::string opToString(OpType type) {
     return "Divergence (div)";
   case OpType::Dot:
     return "Dot Product (dot)";
+  case OpType::SpaceVarX:
+    return "X var (x)";
+  case OpType::SpaceVarY:
+    return "Y var (y)";
+  case OpType::SpaceVarZ:
+    return "Z var (z)";
   }
   return "Unknown";
 }

@@ -3,8 +3,8 @@
 #include "matrix/matrix_view.hpp"
 #include "mesh/mesh.hpp"
 #include "mesh/mesh_items/item_id.hpp"
-#include "rpn_node.hpp"
-#include "utils.hpp"
+#include "pde/rpn_node.hpp"
+#include "pde/utils.hpp"
 #include <cassert>
 struct StackDescriptor {
   int offset;
@@ -13,7 +13,7 @@ struct StackDescriptor {
   FVMLocation location;
 };
 
-class LocalSolver {
+class LocalAssembler {
   int numFaces;
   int Dim;
   int scratch_ptr;
@@ -25,7 +25,7 @@ class LocalSolver {
 
 public:
   bool debug;
-  LocalSolver(Mesh &m, CellId cellId, int dim, double *thread_scratchpad)
+  LocalAssembler(Mesh &m, CellId cellId, int dim, double *thread_scratchpad)
       : numFaces(m.topology.getCellFaces(cellId).size), Dim(dim),
         scratch_ptr(0), stack(), stack_idx(-1),
         thread_scratchpad(thread_scratchpad), mesh(m), cellId(cellId),
@@ -34,7 +34,7 @@ public:
   void handleVariable(const RPNNode &op) {
     (void)mesh;
     (void)cellId;
-    assert(op.type == OpType::Variable);
+    assert(op.type == OpType::Unknown);
     stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, op.location};
     MatrixView var_view(thread_scratchpad + scratch_ptr, op.rows, op.cols,
                         numFaces, op.location);
@@ -68,6 +68,7 @@ public:
   void handleGrad(const RPNNode &op) {
     StackDescriptor right = stack[stack_idx--];
     assert(op.cols == Dim && op.rows == right.rows);
+    assert(right.cols == 1 && right.rows == op.rows);
     assert(right.location == FVMLocation::CellCenter);
     assert(op.location == FVMLocation::FaceCenter);
     stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, op.location};
@@ -84,8 +85,6 @@ public:
     for (int curFace = 0; curFace < numFaces; ++curFace) {
       FaceId faceId = mesh.topology.getCellFaces(cellId)[curFace];
       Coord normalVec = mesh.faceNormal(cellId, faceId).normalized();
-      assert(mesh.geometry.dimension == Dimension::one);
-      double normal = normalVec.x();
 
       bool isBoundary = mesh.topology.isBoundaryFace(faceId);
       double distance;
@@ -105,17 +104,18 @@ public:
           EquationsMatrix grad_mat =
               grad_view.cellEquations(r, c); // FaceCenter
           EquationsMatrix cell_mat =
-              cell_view.cellEquations(r, c); // CellCenter
+              cell_view.cellEquations(r, 0); // CellCenter
 
           Equation eq_grad = grad_mat.getEquation(curFace);
           Equation eq_cell = cell_mat.getEquation(0);
 
-          eq_grad.self() = -normal * eq_cell.self() / distance;
-          eq_grad.constant() = normal * eq_cell.constant() / distance;
+          eq_grad.self() = -normalVec[c] * eq_cell.self() / distance;
+          eq_grad.constant() = normalVec[c] * eq_cell.constant() / distance;
           if (isBoundary)
             eq_grad.constant() += 0; // add dirichlet here
           else
-            eq_grad.neighbor(curFace) = normal * eq_cell.self() / distance;
+            eq_grad.neighbor(curFace) =
+                normalVec[c] * eq_cell.self() / distance;
         }
       }
     }
@@ -133,8 +133,9 @@ public:
 
   void handleDiv(const RPNNode &op) {
     StackDescriptor right = stack[stack_idx--]; // Pops FaceCenter argument
-    assert(op.cols == Dim && op.rows == right.rows);
+    assert(right.cols == Dim && right.rows == op.rows);
     assert(right.location == FVMLocation::FaceCenter);
+    assert(op.cols == 1);
     assert(op.location == FVMLocation::CellCenter);
     const MatrixView faces_view(thread_scratchpad + right.offset, right.rows,
                                 right.cols, numFaces, right.location);
@@ -159,11 +160,9 @@ public:
 
           FaceId faceId = mesh.topology.getCellFaces(cellId)[curFace];
           Coord normalVec = mesh.faceNormal(cellId, faceId).normalized();
-          assert(mesh.geometry.dimension == Dimension::one);
-          double normal = normalVec.x();
 
           for (int comp = 0; comp < eq_out.size(); ++comp) {
-            eq_out[comp] += normal * eq_face[comp];
+            eq_out[comp] += normalVec[c] * eq_face[comp];
           }
         }
         for (int comp = 0; comp < eq_out.size(); ++comp) {

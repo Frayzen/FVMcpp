@@ -4,7 +4,7 @@
 int getUnkownSize(std::vector<RPNNode> rpn) {
   int res = -1;
   for (auto node : rpn) {
-    if (node.type == OpType::Variable) {
+    if (node.type == OpType::Unknown) {
       assert(node.cols == 1);
       if (res == -1)
         res = node.rows;
@@ -21,7 +21,7 @@ size_t computeMaxTemporaryStorage(const std::vector<RPNNode> &rpn_nodes) {
   size_t peak_temp_storage = 0;
 
   for (const auto &node : rpn_nodes) {
-    if (node.type == OpType::Variable || node.type == OpType::Constant ||
+    if (node.type == OpType::Unknown || node.type == OpType::Constant ||
         node.type == OpType::Matrix) {
       FootprintTracker item{node.rows, node.cols, node.location};
       current_temp_storage += item.getMemoryCost();

@@ -1,5 +1,5 @@
 #pragma once
-#include "assembler/rpn_node.hpp"
+#include "pde/rpn_node.hpp"
 #include "equation_matrix.hpp"
 #include <cassert>
 

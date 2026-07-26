@@ -4,8 +4,10 @@
 
 // Include your custom header files
 #include "assembler/assembler.hpp"
-#include "assembler/expression.hpp"
+#include "io/gnuplot_writer.hpp"
 #include "mesh/mesh.hpp"
+#include "pde/symbols.hpp"
+#include "solver/solver.hpp"
 
 void printRpn(auto rpn, auto datas) {
   // 3. Print the execution order (Stack machine visualization)
@@ -33,33 +35,30 @@ int main() {
   std::cout << "   FVM Parallel Expression Solver Test Execution   \n";
   std::cout << "==================================================\n\n";
 
-  Mesh mesh = createCartesianGrid({0}, {3}, {3});
+  Mesh mesh = createCartesianGrid({0, 0}, {1, 1}, {10, 10});
 
-  // for (CellId cellId = 0; cellId < mesh.topology.numCells(); cellId++) {
-  //   auto bary = Coord(mesh.cellBarycenters()[cellId]);
-  //   int i = 0;
-  //   for (auto faceId : mesh.topology.getCellFaces(cellId)) {
-  //     auto normal = mesh.faceNormal(cellId, faceId);
-  //     std::cout << normal.normalized() << std::endl;
-  //     auto otherId = mesh.topology.getCellNeighbour(cellId, i);
-  //     if (cellId == 1) {
+  Symbols symbols(mesh, 1);
+  auto m = symbols.matRows({{1.0, 0.0}, {0.0, -1.0}});
+  auto u = symbols.createUnknown();
+  auto x = symbols.createXVar();
+  auto y = symbols.createYVar();
+  // auto pde_system = -div(grad(u));
 
-  //       auto other = Coord(mesh.cellBarycenters()[otherId]);
-  //       auto dist = other.distance(bary);
-  //       std::cout << "DIST " << otherId << " " << dist << std::endl;
-  //       i++;
-  //     }
-  //   }
-  // }
-
-  auto m = matRows({{1.0, 0.0}, {0.0, -1.0}});
-
-  auto u = createUnknown(1, 2, FVMLocation ::CellCenter);
-  auto pde_system = u + div(grad(m * u)) - vec({1.0, 2.0});
   auto [global_data, rpn_pipeline] = pde_system.create();
-  FVMSolver solver(rpn_pipeline, mesh);
-  solver.assemble(global_data);
+  FVMAssembler assembler(rpn_pipeline, mesh);
+  LinearSystemMatrix sys = assembler.assemble(global_data);
 
-  std::cout << "[Main] Pipeline test sequence run terminated successfully.\n ";
+  std::cout << "[Main] Pipeline test sequence run terminated successfully.\n
+               ";
+      // std::cout << "SYSTEM " << sys << std::endl;
+
+      CellArray<double>
+          res = solve(sys);
+  for (CellId cellId : mesh.topology.cells()) {
+    std::cout << res[cellId] << std::endl;
+  }
+
+  writeSolution("solution.dat", mesh, res);
+
   return 0;
 }
