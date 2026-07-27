@@ -1,24 +1,55 @@
 #include "expression.hpp"
 
-static FVMLocation checkLocations(Expression &a, Expression &b) {
-  if (a.location == FVMLocation::Unknown) {
-    assert(b.location != FVMLocation::Unknown);
-    a.location = b.location;
+FVMLocation checkLocations(Expression &a, Expression &b) {
+  if (a.location == FVMLocation::Unknown &&
+      b.location != FVMLocation::Unknown) {
+    a.setLocation(b.location);
     return b.location;
-  } else if (b.location == FVMLocation::Unknown) {
-    assert(a.location != FVMLocation::Unknown);
-    b.location = a.location;
+  } else if (b.location == FVMLocation::Unknown &&
+             a.location != FVMLocation::Unknown) {
+    b.setLocation(a.location);
     return a.location;
   }
   assert(a.location == b.location);
   return a.location;
 }
 
-static int checkDimensions(const Expression &a, Expression &b) {
+int checkDimensions(const Expression &a, Expression &b) {
   assert(a.dim == b.dim);
   assert(a.rows > 0 && a.cols > 0);
   assert(b.rows > 0 && b.cols > 0);
   return a.dim;
+}
+
+void Expression::setLocation(FVMLocation loc) {
+  assert(location == FVMLocation::Unknown);
+  location = loc;
+  for (Expression &child : children)
+    child.setLocation(loc);
+}
+
+void Expression::flatten(std::vector<RPNNode> &rpn_nodes,
+                         std::vector<double> &global_data) {
+  assert(location != FVMLocation::Unknown);
+  for (auto &child : children) {
+    child.flatten(rpn_nodes, global_data);
+  }
+
+  RPNNode node;
+  node.type = type;
+  node.rows = rows;
+  node.cols = cols;
+  node.location = location;
+  node.data_size = local_data.size();
+
+  if (node.data_size > 0) {
+    node.data_index = global_data.size();
+    global_data.insert(global_data.end(), local_data.begin(), local_data.end());
+  } else {
+    node.data_index = 0;
+  }
+
+  rpn_nodes.push_back(node);
 }
 
 Expression Expression::operator+(Expression b) {
@@ -60,6 +91,11 @@ Expression Expression::operator*(Expression b) {
   expr.children.push_back(std::move(b));
   return expr;
 }
+Expression Expression::operator*(double val) {
+  Expression scalar(OpType::Constant, 1, 1, dim, FVMLocation::Unknown, {val});
+  return scalar * (*this);
+}
+
 Expression Expression::operator+(double b) {
   Expression scalar(OpType::Constant, 1, 1, dim, FVMLocation::Unknown, {b});
   return (*this) + scalar;
@@ -70,39 +106,43 @@ Expression Expression::operator-(double b) {
   return (*this) - scalar;
 }
 
-Expression Expression::operator*(double b) {
-  Expression scalar(OpType::Constant, 1, 1, dim, FVMLocation::Unknown, {b});
-  return (*this) * scalar;
-}
+void printAST(std::ostream &os, const Expression &expr,
+              const std::string &prefix, bool isLast) {
+  // Print current node
+  os << prefix;
+  os << (isLast ? "└── " : "├── ");
 
-Expression grad(Expression u) {
-  assert(u.location == FVMLocation::CellCenter);
+  // Node label
+  os << expr.type;
 
-  int out_rows = u.rows;
-  int out_cols = u.dim;
+  // Add value if it's a constant
+  if (!expr.local_data.empty() && expr.local_data.size() == 1) {
+    os << " [" << expr.local_data[0] << "]";
+  } else if (!expr.local_data.empty()) {
+    os << " [";
+    for (size_t i = 0; i < std::min(expr.local_data.size(), size_t(3)); ++i) {
+      if (i > 0)
+        os << ", ";
+      os << expr.local_data[i];
+    }
+    if (expr.local_data.size() > 3)
+      os << ", ...";
+    os << "]";
+  }
 
-  Expression expr(OpType::Grad, out_rows, out_cols, u.dim,
-                  FVMLocation::FaceCenter);
-  expr.children.push_back(std::move(u));
-  return expr;
-}
+  // Print dimensions
+  os << " (" << expr.rows << "×" << expr.cols;
+  os << " @" << expr.location << ")";
 
-Expression div(Expression u) {
-  assert(u.location == FVMLocation::FaceCenter);
-  assert(u.cols == u.dim);
-
-  Expression expr(OpType::Div, u.rows, 1, u.dim, FVMLocation::CellCenter);
-  expr.children.push_back(std::move(u));
-  return expr;
-}
-
-Expression dot(Expression a, Expression b) {
-  auto dim = checkDimensions(a, b);
-  auto loc = checkLocations(a, b);
-  assert(a.rows == b.rows && a.cols == b.cols);
-
-  Expression expr(OpType::Dot, 1, 1, dim, loc);
-  expr.children.push_back(std::move(a));
-  expr.children.push_back(std::move(b));
-  return expr;
+  // Print children
+  if (!expr.children.empty()) {
+    os << "\n";
+    for (size_t i = 0; i < expr.children.size(); ++i) {
+      bool isLastChild = (i == expr.children.size() - 1);
+      std::string newPrefix = prefix + (isLast ? "    " : "│   ");
+      printAST(os, expr.children[i], newPrefix, isLastChild);
+    }
+  } else {
+    os << "\n";
+  }
 }

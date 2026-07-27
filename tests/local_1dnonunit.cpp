@@ -1,6 +1,5 @@
 #include "assembler/assembler.hpp"
 #include "mesh/mesh.hpp"
-#include "pde/rpn_node.hpp"
 #include "pde/symbols.hpp"
 
 #include <catch2/catch_approx.hpp>

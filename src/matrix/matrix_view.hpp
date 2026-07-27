@@ -1,6 +1,6 @@
 #pragma once
-#include "pde/rpn_node.hpp"
 #include "equation_matrix.hpp"
+#include "pde/rpn_node.hpp"
 #include <cassert>
 
 class MatrixView {
@@ -60,3 +60,24 @@ public:
            other.data_ptr > data_ptr;
   }
 };
+
+inline std::ostream &operator<<(std::ostream &os,
+                                const MatrixView &final_view) {
+  for (int i = 0; i < final_view.getRows(); ++i) {
+    for (int j = 0; j < final_view.getCols(); ++j) {
+      os << "  Matrix Element (" << i << ", " << j << "):\n";
+      EquationsMatrix eq_mat = final_view.cellEquations(i, j);
+      for (int e = 0; e < eq_mat.getTotalEquations(); ++e) {
+        Equation eq = eq_mat.getEquation(e);
+        if (eq_mat.getTotalEquations() == 1) {
+          os << "    [Single CellCenter Eq]: ";
+        } else {
+          os << "    [Eq for Neighbor " << e << "]: ";
+        }
+
+        os << eq << std::endl;
+      }
+    }
+  }
+  return os;
+}

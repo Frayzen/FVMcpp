@@ -70,7 +70,7 @@ const FaceArray<double> Mesh::faceUndirectionnedNormals() {
   return *m_face_normals;
 };
 
-const Coord Mesh::faceNormal(CellId &cellId, FaceId &faceId) {
+const Coord Mesh::faceNormal(const CellId &cellId, FaceId &faceId) {
   auto normal = Coord(faceUndirectionnedNormals()[faceId]);
   auto faceCells = topology.getFaceCells(faceId);
   assert(faceCells[0] == cellId || faceCells[1] == cellId);

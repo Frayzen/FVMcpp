@@ -39,7 +39,7 @@ public:
   const FaceArray<double> faceBarycenters();
 
   const FaceArray<double> faceUndirectionnedNormals();
-  const Coord faceNormal(CellId &cellId, FaceId &faceId);
+  const Coord faceNormal(const CellId &cellId, FaceId &faceId);
 };
 
 Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,

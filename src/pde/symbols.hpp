@@ -15,6 +15,7 @@ public:
       : Symbols(m.geometry.dimension, unknownSize) {};
 
   Expression createUnknown(FVMLocation loc = FVMLocation::CellCenter) const;
+  Expression createSpaceVector() const;
   Expression createXVar() const;
   Expression createYVar() const;
   Expression createZVar() const;

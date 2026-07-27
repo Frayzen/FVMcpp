@@ -21,30 +21,10 @@ public:
   std::vector<double> local_data;
   std::vector<Expression> children;
 
+  void setLocation(FVMLocation loc);
+
   void flatten(std::vector<RPNNode> &rpn_nodes,
-               std::vector<double> &global_data) {
-    assert(location != FVMLocation::Unknown);
-    for (auto &child : children) {
-      child.flatten(rpn_nodes, global_data);
-    }
-
-    RPNNode node;
-    node.type = type;
-    node.rows = rows;
-    node.cols = cols;
-    node.location = location;
-    node.data_size = local_data.size();
-
-    if (node.data_size > 0) {
-      node.data_index = global_data.size();
-      global_data.insert(global_data.end(), local_data.begin(),
-                         local_data.end());
-    } else {
-      node.data_index = 0;
-    }
-
-    rpn_nodes.push_back(node);
-  }
+               std::vector<double> &global_data);
 
   std::pair<std::vector<double>, std::vector<RPNNode>> create() {
     std::vector<double> global_data;
@@ -65,15 +45,37 @@ public:
 
   Expression operator*(double val);
 
-  friend Expression operator*(double val, Expression &o);
-  friend Expression div(Expression u);
+#define X(_, Fn) friend Expression Fn(Expression u);
+  FunctionList
+#undef X
+
+      friend Expression div(Expression u);
   friend Expression grad(Expression u);
   friend Expression dot(Expression a, Expression b);
   friend class Symbols;
 };
 
+void printAST(std::ostream &os, const Expression &expr,
+              const std::string &prefix = "", bool isLast = true);
+
+inline std::ostream &operator<<(std::ostream &os, const Expression &expr) {
+  printAST(os, expr, "", true);
+  return os;
+}
+
+inline Expression operator*(double val, Expression &&o) { return o * val; }
 inline Expression operator*(double val, Expression &o) { return o * val; }
+
+Expression sin(Expression u);
+Expression sinh(Expression u);
+Expression cos(Expression u);
+Expression cosh(Expression u);
+Expression tan(Expression u);
+Expression tanh(Expression u);
 
 Expression grad(Expression u);
 Expression div(Expression u);
 Expression dot(Expression a, Expression b);
+
+FVMLocation checkLocations(Expression &a, Expression &b);
+int checkDimensions(const Expression &a, Expression &b);

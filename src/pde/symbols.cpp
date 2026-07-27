@@ -1,5 +1,8 @@
 #include "symbols.hpp"
 
+Expression Symbols::createSpaceVector() const {
+  return Expression(OpType::SpaceVector, 1, 1, dim, FVMLocation::Unknown);
+};
 Expression Symbols::createXVar() const {
   return Expression(OpType::SpaceVarX, 1, 1, dim, FVMLocation::Unknown);
 };

@@ -5,19 +5,33 @@
 #include <iostream>
 #include <string>
 
+#define FunctionList                                                           \
+  X(Cos, cos)                                                                  \
+  X(Cosh, cosh)                                                                \
+  X(Sin, sin)                                                                  \
+  X(Sinh, sinh)                                                                \
+  X(Tan, tan)                                                                  \
+  X(Tanh, tanh)                                                                \
+  X(Exponential, exp)                                                          \
+  X(Logarithm, log)
+
 enum class OpType {
   Unknown,
   Constant,
   Matrix,
   Add,
   Sub,
+  SpaceVector,
   SpaceVarX,
   SpaceVarY,
   SpaceVarZ,
   Multiply,
   Grad,
   Div,
-  Dot
+  Dot,
+#define X(Name, _) Name,
+  FunctionList
+#undef X
 };
 
 enum class FVMLocation { CellCenter, FaceCenter, Unknown };
@@ -52,12 +66,19 @@ inline std::string opToString(OpType type) {
     return "Divergence (div)";
   case OpType::Dot:
     return "Dot Product (dot)";
+  case OpType::SpaceVector:
+    return "Space Vector (space_vector)";
   case OpType::SpaceVarX:
     return "X var (x)";
   case OpType::SpaceVarY:
     return "Y var (y)";
   case OpType::SpaceVarZ:
     return "Z var (z)";
+#define X(Name, Fn)                                                            \
+  case OpType::Name:                                                           \
+    return #Name " var (" #Fn ")";
+    FunctionList
+#undef X
   }
   return "Unknown";
 }
