@@ -9,6 +9,11 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
   add_compile_options(-g -O0)
 endif()
 
+find_program(CCACHE_PROGRAM ccache)
+if(CCACHE_PROGRAM)
+  set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
+endif()
+
 find_package(Eigen3 REQUIRED)
 
 add_subdirectory(src)
