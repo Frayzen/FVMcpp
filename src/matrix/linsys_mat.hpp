@@ -46,35 +46,23 @@ public:
                                   const LinearSystemMatrix &mat);
 };
 
+std::vector<std::vector<double>> toDense(const LinearSystemMatrix &sys,
+                                         size_t n);
+
 inline std::ostream &operator<<(std::ostream &os,
                                 const LinearSystemMatrix &mat) {
   os << "LinearSystemMatrix\n";
   os << "==================\n";
-
-  // Determine matrix size.
   uint32_t n = 0;
   for (size_t i = 0; i < mat.coeffs.size(); ++i)
     n = std::max(n, std::max(mat.rows[i], mat.cols[i]) + 1);
-
-  // Build dense matrix.
-  std::vector<std::vector<double>> dense(n, std::vector<double>(n, 0.0));
-
-  os << "\nCOO entries:\n";
-  for (size_t i = 0; i < mat.coeffs.size(); ++i) {
-    os << "  (" << mat.rows[i] << ", " << mat.cols[i] << ") = " << mat.coeffs[i]
-       << '\n';
-
-    // Sum duplicates like Eigen::setFromTriplets().
-    dense[mat.rows[i]][mat.cols[i]] += mat.coeffs[i];
-  }
-
+  std::vector<std::vector<double>> dense = toDense(mat, n);
   os << "\nDense matrix:\n";
   for (uint32_t i = 0; i < n; ++i) {
     for (uint32_t j = 0; j < n; ++j)
       os << std::setw(8) << dense[i][j];
     os << '\n';
   }
-
   os << "\nRight-hand side:\n";
   for (size_t i = 0; i < mat.knowns.size(); ++i)
     os << "  b[" << i << "] = " << mat.knowns[i] << '\n';

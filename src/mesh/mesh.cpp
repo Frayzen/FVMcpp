@@ -125,7 +125,7 @@ Coord Mesh::_computeBarycenter(ItemValues<NodeId> nodes) const {
 }
 
 Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
-                         std::vector<int> amountCells) {
+                         std::vector<size_t> amountCells) {
   Dimension dim = amountCells.size();
   std::vector<int> amountNodes(dim);
   size_t totalNodes = 1;

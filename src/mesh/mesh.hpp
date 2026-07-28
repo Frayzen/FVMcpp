@@ -43,4 +43,4 @@ public:
 };
 
 Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,
-                         std::vector<int> amountCells);
+                         std::vector<size_t> amountCells);

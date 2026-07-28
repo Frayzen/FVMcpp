@@ -8,7 +8,7 @@ using Catch::Approx;
 TEST_CASE("Mesh generation - 1D Grid", "[Mesh Generations]") {
   std::vector<double> from = {0.0};
   std::vector<double> to = {2.0};
-  std::vector<int> amountCells = {4}; // 4 cells, dx = 0.5
+  std::vector<size_t> amountCells = {4}; // 4 cells, dx = 0.5
 
   Mesh mesh = createCartesianGrid(from, to, amountCells);
   Geometry &geo = mesh.geometry;
@@ -71,7 +71,7 @@ TEST_CASE("Mesh generation - 1D Grid", "[Mesh Generations]") {
 TEST_CASE("Mesh generation - 2D Grid", "[Mesh Generations]") {
   std::vector<double> from = {0.0, 0.0};
   std::vector<double> to = {3.0, 2.0};
-  std::vector<int> amountCells = {3, 2}; // 3x2 cells (dx=1.0, dy=1.0)
+  std::vector<size_t> amountCells = {3, 2}; // 3x2 cells (dx=1.0, dy=1.0)
 
   Mesh mesh = createCartesianGrid(from, to, amountCells);
   Geometry &geo = mesh.geometry;
@@ -116,7 +116,7 @@ TEST_CASE("Mesh generation - 2D Grid", "[Mesh Generations]") {
 TEST_CASE("Mesh generation - 3D Grid", "[Mesh Generations]") {
   std::vector<double> from = {0.0, 0.0, 0.0};
   std::vector<double> to = {1.0, 2.0, 3.0};
-  std::vector<int> amountCells = {2, 2, 2}; // 2x2x2 = 8 cells
+  std::vector<size_t> amountCells = {2, 2, 2}; // 2x2x2 = 8 cells
 
   Mesh mesh = createCartesianGrid(from, to, amountCells);
   Geometry &geo = mesh.geometry;

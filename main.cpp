@@ -36,8 +36,7 @@ int main() {
   std::cout << "   FVM Parallel Expression Solver Test Execution   \n";
   std::cout << "==================================================\n\n";
 
-  int nb = 30;
-  Mesh mesh = createCartesianGrid({0, 0}, {1, 1}, {nb, nb});
+  Mesh mesh = createCartesianGrid({0, 0}, {1, 1}, {3, 3});
 
   // std::cout << "COORD " << mesh.cellBarycenters()[4] << std::endl;
 
@@ -55,7 +54,7 @@ int main() {
   LinearSystemMatrix sys = assembler.assemble(global_data);
 
   std::cout << "[Main] Pipeline test sequence run terminated successfully.\n ";
-  // std::cout << "SYSTEM " << sys << std::endl;
+  std::cout << "SYSTEM " << sys << std::endl;
 
   CellArray<double> res = solve(sys);
   // for (CellId cellId : mesh.topology.cells()) {
