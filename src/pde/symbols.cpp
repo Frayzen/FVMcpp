@@ -1,4 +1,10 @@
 #include "symbols.hpp"
+#include "mesh/geometry.hpp"
+#include "mesh/mesh.hpp"
+
+Symbols::Symbols(Mesh &m) : Symbols(m.getGeometry().dimension) {};
+Symbols::Symbols(Mesh &m, size_t unknownSize)
+    : Symbols(m.getGeometry().dimension, unknownSize) {};
 
 Expression Symbols::createSpaceVector() const {
   return Expression(OpType::SpaceVector, 1, 1, dim, FVMLocation::Unknown);

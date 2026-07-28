@@ -3,10 +3,7 @@
 #include "kmock/view.hpp"
 #include "mesh/dimension.hpp"
 #include "mesh/mesh_items/item_values.hpp"
-#include <cassert>
-#include <cmath>
-#include <iostream>
-#include <ostream>
+#include "pch.hpp"
 
 class Coord {
   friend class Geometry;

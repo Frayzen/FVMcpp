@@ -1,5 +1,5 @@
-#include <cstddef>
-#include <type_traits>
+#pragma once
+#include "pch.hpp"
 namespace Kokkos {
 
 template <class T, size_t N> struct Array {

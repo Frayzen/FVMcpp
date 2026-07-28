@@ -1,7 +1,6 @@
 #pragma once
+#include "pch.hpp"
 #include "rpn_node.hpp"
-#include <cassert>
-#include <vector>
 
 class Expression {
 private:

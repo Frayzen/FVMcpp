@@ -11,8 +11,8 @@ TEST_CASE("Mesh generation - 1D Grid", "[Mesh Generations]") {
   std::vector<size_t> amountCells = {4}; // 4 cells, dx = 0.5
 
   Mesh mesh = createCartesianGrid(from, to, amountCells);
-  Geometry &geo = mesh.geometry;
-  Topology &topo = mesh.topology;
+  Geometry &geo = mesh.getGeometry();
+  Topology &topo = mesh.getTopology();
 
   SECTION("Basic sizes and dimensions") {
     REQUIRE(geo.dimension == 1);
@@ -74,8 +74,8 @@ TEST_CASE("Mesh generation - 2D Grid", "[Mesh Generations]") {
   std::vector<size_t> amountCells = {3, 2}; // 3x2 cells (dx=1.0, dy=1.0)
 
   Mesh mesh = createCartesianGrid(from, to, amountCells);
-  Geometry &geo = mesh.geometry;
-  Topology &topo = mesh.topology;
+  Geometry &geo = mesh.getGeometry();
+  Topology &topo = mesh.getTopology();
 
   SECTION("Basic sizes and dimensions") {
     REQUIRE(geo.dimension == 2);
@@ -119,8 +119,8 @@ TEST_CASE("Mesh generation - 3D Grid", "[Mesh Generations]") {
   std::vector<size_t> amountCells = {2, 2, 2}; // 2x2x2 = 8 cells
 
   Mesh mesh = createCartesianGrid(from, to, amountCells);
-  Geometry &geo = mesh.geometry;
-  Topology &topo = mesh.topology;
+  Geometry &geo = mesh.getGeometry();
+  Topology &topo = mesh.getTopology();
 
   SECTION("Basic sizes and dimensions") {
     REQUIRE(geo.dimension == 3);

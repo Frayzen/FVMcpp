@@ -1,9 +1,9 @@
 #pragma once
 #include "mesh/mesh_items/item_id.hpp"
 #include "mesh/mesh_items/per_item_vector_builder.hpp"
-#include "mesh/topology/topology.hpp"
-#include <cassert>
+#include "pch.hpp"
 
+class Topology;
 class TopologyBuilder {
 public:
   const int nbNodes;

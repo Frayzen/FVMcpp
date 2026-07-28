@@ -1,6 +1,7 @@
+#pragma once
 #include "mesh/dimension.hpp"
-#include "mesh/mesh.hpp"
 #include "pde/expression.hpp"
+class Mesh;
 class Symbols {
   const Dimension dim;
   const size_t unknownSize;
@@ -10,9 +11,8 @@ public:
       : dim(dim), unknownSize(unknownSize) {};
 
   Symbols(Dimension dim) : Symbols(dim, (size_t)dim) {};
-  Symbols(Mesh &m) : Symbols(m.geometry.dimension) {};
-  Symbols(Mesh &m, size_t unknownSize)
-      : Symbols(m.geometry.dimension, unknownSize) {};
+  Symbols(Mesh &m, size_t unknownSize);
+  Symbols(Mesh &m);
 
   Expression createUnknown(FVMLocation loc = FVMLocation::CellCenter) const;
   Expression createSpaceVector() const;

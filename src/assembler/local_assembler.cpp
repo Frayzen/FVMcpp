@@ -1,5 +1,15 @@
 #include "local_assembler.hpp"
+#include "mesh/coord.hpp"
+#include "mesh/mesh.hpp"
+#include "mesh/topology/topology.hpp"
 #include "pde/rpn_node.hpp"
+
+LocalAssembler::LocalAssembler(Mesh &m, CellId cellId, int dim,
+                               double *thread_scratchpad)
+    : numFaces(m.getTopology().getCellFaces(cellId).size), Dim(dim),
+      scratch_ptr(0), stack(), stack_idx(-1),
+      thread_scratchpad(thread_scratchpad), mesh(m), cellId(cellId),
+      debug(false) {}
 
 void LocalAssembler::handleFunction(const RPNNode &op) {
   StackDescriptor right = stack[stack_idx];
@@ -116,16 +126,17 @@ void LocalAssembler::handleGrad(const RPNNode &op) {
   Coord bary(mesh.cellBarycenters()[cellId]);
 
   for (int curFace = 0; curFace < numFaces; ++curFace) {
-    FaceId faceId = mesh.topology.getCellFaces(cellId)[curFace];
+    FaceId faceId = mesh.getTopology().getCellFaces(cellId)[curFace];
     Coord normalVec = mesh.faceNormal(cellId, faceId).normalized();
     double faceSurface = mesh.faceSurfaces()[faceId];
 
-    bool isBoundary = mesh.topology.isBoundaryFace(faceId);
+    bool isBoundary = mesh.getTopology().isBoundaryFace(faceId);
     double distance;
     if (isBoundary) {
       distance = Coord(mesh.faceBarycenters()[faceId]).distance(bary);
     } else {
-      CellId neighbourCellId = mesh.topology.getCellNeighbour(cellId, curFace);
+      CellId neighbourCellId =
+          mesh.getTopology().getCellNeighbour(cellId, curFace);
       Coord otherBary(mesh.cellBarycenters()[neighbourCellId]);
       distance = otherBary.distance(bary);
     }
@@ -182,7 +193,7 @@ void LocalAssembler::handleDiv(const RPNNode &op) {
   // sum(normal * u_face) / area
 
   for (int curFace = 0; curFace < numFaces; ++curFace) {
-    FaceId faceId = mesh.topology.getCellFaces(cellId)[curFace];
+    FaceId faceId = mesh.getTopology().getCellFaces(cellId)[curFace];
     Coord normalVec = mesh.faceNormal(cellId, faceId).normalized();
     for (int r = 0; r < op.rows; ++r) {
       EquationsMatrix out_mat = cell_view.cellEquations(r, 0); // CellCenter

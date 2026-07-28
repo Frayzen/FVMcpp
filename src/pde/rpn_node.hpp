@@ -1,9 +1,5 @@
 #pragma once
-#include <iostream>
-#include <string>
-
-#include <iostream>
-#include <string>
+#include "pch.hpp"
 
 #define FunctionList                                                           \
   X(Cos, cos)                                                                  \

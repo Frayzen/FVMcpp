@@ -1,5 +1,5 @@
 #include "stack_estimator.hpp"
-#include <cassert>
+#include "pch.hpp"
 
 int getUnkownSize(std::vector<RPNNode> rpn) {
   int res = -1;

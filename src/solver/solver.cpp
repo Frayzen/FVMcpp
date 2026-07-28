@@ -1,10 +1,9 @@
 #include "solver.hpp"
 #include "kmock/copy.hpp"
 #include "kmock/view.hpp"
+#include "matrix/linsys_mat.hpp"
 #include "mesh/mesh_items/per_item_array.hpp"
-
-#include <Eigen/Sparse>
-#include <Eigen/SparseCholesky>
+#include "pch.hpp"
 
 using SparseMatrix = Eigen::SparseMatrix<double>;
 using Triplet = Eigen::Triplet<double>;

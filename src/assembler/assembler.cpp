@@ -1,4 +1,15 @@
 #include "assembler.hpp"
+#include "assembler/local_assembler.hpp"
+#include "assembler/stack_estimator.hpp"
+#include "mesh/geometry.hpp"
+#include "mesh/mesh.hpp"
+#include "mesh/topology/topology.hpp"
+
+FVMAssembler::FVMAssembler(std::vector<RPNNode> rpn, Mesh &m)
+    : rpn_pipeline(std::move(rpn)), mesh(m),
+      peak_thread_stack_size(computeMaxTemporaryStorage(rpn_pipeline)),
+      sizeUnknownVec(getUnkownSize(rpn_pipeline)),
+      Dim(m.getGeometry().dimension) {}
 
 MatrixView
 FVMAssembler::assembleLocalCell(LocalAssembler &context,
@@ -42,7 +53,7 @@ FVMAssembler::assembleLocalCell(LocalAssembler &context,
 
 LinearSystemMatrix
 FVMAssembler::assemble(const std::vector<double> &global_data) {
-  auto &topo = mesh.topology;
+  auto &topo = mesh.getTopology();
   size_t num_cells = topo.numCells();
 
   size_t total_allocation_size =

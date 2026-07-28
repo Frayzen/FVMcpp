@@ -1,8 +1,5 @@
-#include <cassert>
-#include <cstdint>
-#include <iomanip>
-#include <ostream>
-#include <vector>
+#pragma once
+#include "pch.hpp"
 
 class LinearSystemMatrix {
 private:

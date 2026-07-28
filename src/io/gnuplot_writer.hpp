@@ -1,5 +1,6 @@
-#include "mesh/mesh.hpp"
+#pragma once
 #include "mesh/mesh_items/per_item_array.hpp"
-#include <string>
+#include "pch.hpp"
 
-void writeSolution(std::string filename, Mesh mesh, CellArray<double> res);
+class Mesh;
+void writeSolution(std::string filename, Mesh &mesh, CellArray<double> res);

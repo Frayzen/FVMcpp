@@ -1,10 +1,11 @@
 #pragma once
 
 #include "matrix/matrix_view.hpp"
-#include "mesh/mesh.hpp"
 #include "mesh/mesh_items/item_id.hpp"
+#include "pch.hpp"
 #include "pde/rpn_node.hpp"
-#include <cassert>
+
+class Mesh;
 
 struct StackDescriptor {
   int offset;
@@ -25,11 +26,7 @@ class LocalAssembler {
 
 public:
   bool debug;
-  LocalAssembler(Mesh &m, CellId cellId, int dim, double *thread_scratchpad)
-      : numFaces(m.topology.getCellFaces(cellId).size), Dim(dim),
-        scratch_ptr(0), stack(), stack_idx(-1),
-        thread_scratchpad(thread_scratchpad), mesh(m), cellId(cellId),
-        debug(false) {}
+  LocalAssembler(Mesh &m, CellId cellId, int dim, double *thread_scratchpad);
 
   void handleFunction(const RPNNode &op);
   void handleUnkown(const RPNNode &op);

@@ -1,5 +1,6 @@
-#include "mesh/topology/topology_builder.hpp"
+#include "topology_builder.hpp"
 #include "mesh/mesh_items/item_id.hpp"
+#include "mesh/topology/topology.hpp"
 
 Topology TopologyBuilder::build() {
   Topology res(nbNodes);

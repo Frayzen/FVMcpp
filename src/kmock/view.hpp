@@ -1,14 +1,5 @@
 #pragma once
-#include <array>
-#include <cassert>
-#include <cstddef>
-#include <limits>
-#include <memory>
-#include <stdexcept>
-#include <string_view>
-#include <tuple>
-#include <type_traits>
-#include <utility>
+#include "pch.hpp"
 
 namespace Kokkos {
 

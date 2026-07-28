@@ -1,36 +1,25 @@
 #pragma once
-#include "mesh/geometry.hpp"
-#include "mesh/mesh_items/per_item_value.hpp"
-#include "mesh/topology/topology.hpp"
-#include <cassert>
-#include <memory>
-#include <vector>
 
+#include "mesh/mesh_items/per_item_value.hpp"
+#include "pch.hpp"
+
+class Geometry;
+class Coord;
+class Topology;
+
+class MeshImpl;
 class Mesh {
 private:
-  std::shared_ptr<CellValue<double>> m_cell_volumes;
-  std::shared_ptr<FaceValue<double>> m_face_surface;
-
-  std::shared_ptr<CellArray<double>> m_cell_barycenter;
-  std::shared_ptr<FaceArray<double>> m_face_barycenter;
-
-  std::shared_ptr<FaceArray<double>> m_face_normals;
-
-  Coord _computeNormal(FaceId faceId, Coord bary) const;
-
-  double _computeVolume(ItemValues<NodeId> nodes) const;
-  Coord _computeBarycenter(ItemValues<NodeId> nodes) const;
+  std::unique_ptr<MeshImpl> impl;
 
 public:
-  Geometry geometry;
-  Topology topology;
-
   Mesh() = delete;
+  ~Mesh();
 
-  Mesh(Geometry geometry, Topology topology)
-      : geometry(geometry), topology(topology) {
-    assert(geometry.nodes.size() >= topology.numNodes());
-  }
+  Mesh(Geometry &geometry, Topology &topology);
+
+  Topology &getTopology();
+  Geometry &getGeometry();
 
   const CellValue<double> cellVolumes();
   const FaceValue<double> faceSurfaces();

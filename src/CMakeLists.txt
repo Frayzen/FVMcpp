@@ -4,6 +4,11 @@ project(FVM)
 # Initialize list to collect all library targets
 set(FVMLibraries "")
 
+add_library(MyPrecompiledHeaders STATIC dummy.cpp)
+target_precompile_headers(MyPrecompiledHeaders PUBLIC
+                          ${CMAKE_CURRENT_SOURCE_DIR}/pch.hpp)
+target_link_libraries(MyPrecompiledHeaders PUBLIC Eigen3::Eigen)
+
 # Get all directories in the current folder
 file(
   GLOB children
@@ -31,6 +36,7 @@ foreach(SUBDIR ${SUBDIRS})
 
     # Create the library
     add_library(${LIB_NAME} ${SOURCE_FILES})
+    target_precompile_headers(${LIB_NAME} REUSE_FROM MyPrecompiledHeaders)
 
     # Add to the list of FVM libraries
     list(APPEND FVMLibraries ${LIB_NAME})

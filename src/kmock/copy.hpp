@@ -1,5 +1,6 @@
+#pragma once
 #include "kmock/view.hpp"
-#include <cstring>
+#include "pch.hpp"
 
 namespace Kokkos {
 

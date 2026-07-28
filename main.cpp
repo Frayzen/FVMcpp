@@ -1,12 +1,7 @@
-#include <cassert>
-#include <iostream>
-#include <numbers>
-#include <vector>
-
-// Include your custom header files
 #include "assembler/assembler.hpp"
 #include "io/gnuplot_writer.hpp"
 #include "mesh/mesh.hpp"
+#include "pch.hpp"
 #include "pde/symbols.hpp"
 #include "solver/solver.hpp"
 
@@ -57,7 +52,7 @@ int main() {
   std::cout << "SYSTEM " << sys << std::endl;
 
   CellArray<double> res = solve(sys);
-  // for (CellId cellId : mesh.topology.cells()) {
+  // for (CellId cellId : mesh.getTopology().cells()) {
   //   std::cout << res[cellId] << std::endl;
   // }
 
