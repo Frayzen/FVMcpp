@@ -1,33 +1,40 @@
 #pragma once
 
-#include "matrix/matrix_view.hpp"
+#include "matrix/equation_matrix_set.hpp"
 #include "mesh/mesh.hpp"
 #include "mesh/mesh_items/item_id.hpp"
 #include "pde/rpn_node.hpp"
 #include <cassert>
 
 struct StackDescriptor {
-  int offset;
-  int rows;
-  int cols;
-  FVMLocation location;
+  size_t offset;
+  size_t rows;
+  size_t cols;
+  size_t amountCoeffs;
+  size_t matrixAmount;
+  EquationMatrixSet getMat(double *thread_scratchpad) {
+    return EquationMatrixSet(thread_scratchpad + offset, rows, cols,
+                             amountCoeffs, matrixAmount);
+  }
 };
 
 class LocalAssembler {
-  int numFaces;
-  int Dim;
-  int scratch_ptr;
+private:
+  size_t dim;
+  size_t scratch_ptr;
   StackDescriptor stack[16];
-  int stack_idx;
+  size_t stack_idx;
   double *thread_scratchpad;
   Mesh &mesh;
   CellId cellId;
+  size_t itemAmount(FVMLocation location);
+  size_t coeffAmount(FVMLocation location);
+  Coord getItemCoord(FVMLocation location, size_t itemId);
 
 public:
   bool debug;
   LocalAssembler(Mesh &m, CellId cellId, int dim, double *thread_scratchpad)
-      : numFaces(m.topology.getCellFaces(cellId).size), Dim(dim),
-        scratch_ptr(0), stack(), stack_idx(-1),
+      : dim(dim), scratch_ptr(0), stack(), stack_idx(-1),
         thread_scratchpad(thread_scratchpad), mesh(m), cellId(cellId),
         debug(false) {}
 
@@ -45,8 +52,8 @@ public:
 
   void handleBinaryOperation(const RPNNode &op);
 
-  void apply(const RPNNode &op, const MatrixView &left, const MatrixView &right,
-             MatrixView &res);
+  void apply(const RPNNode &op, const EquationMatrixSet &left,
+             const EquationMatrixSet &right, EquationMatrixSet &res);
 
-  MatrixView getFinalView();
+  EquationMatrixSet getFinalView();
 };

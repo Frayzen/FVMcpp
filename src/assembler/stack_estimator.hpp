@@ -3,8 +3,8 @@
 #include <vector>
 
 struct FootprintTracker {
-  int rows;
-  int cols;
+  size_t rows;
+  size_t cols;
   FVMLocation location;
 
   size_t getMemoryCost() const {

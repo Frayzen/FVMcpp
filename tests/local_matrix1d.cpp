@@ -1,5 +1,5 @@
 #include "assembler/assembler.hpp"
-#include "matrix/matrix_view.hpp"
+#include "matrix/equation_matrix_set.hpp"
 #include "mesh/mesh.hpp"
 #include "pde/symbols.hpp"
 #include <catch2/catch_approx.hpp>
@@ -13,16 +13,16 @@ struct StencilRes {
 };
 
 void checkRes(std::initializer_list<StencilRes> stencil_initializer,
-              MatrixView final_view) {
+              EquationMatrixSet final_view) {
   std::vector stencils(stencil_initializer);
   REQUIRE(stencils.size() ==
           static_cast<size_t>(final_view.getCols() * final_view.getRows()));
   int cur = 0;
-  for (int i = 0; i < final_view.getRows(); i++) {
-    for (int j = 0; j < final_view.getCols(); j++) {
-      auto eq_list = final_view.cellEquations(i, j);
-      REQUIRE(eq_list.getTotalEquations() == 1);
-      auto eq = eq_list.getEquation(0);
+  REQUIRE(final_view.size() == 1);
+  auto mat = final_view[0];
+  for (size_t i = 0; i < final_view.getRows(); i++) {
+    for (size_t j = 0; j < final_view.getCols(); j++) {
+      auto eq = mat(i, j);
       auto stencil = stencils[cur++];
       REQUIRE(eq.constant() == Catch::Approx(stencil.constant));
       REQUIRE(eq.self() == Catch::Approx(stencil.self));
@@ -40,7 +40,7 @@ void checkRes(std::initializer_list<StencilRes> stencil_initializer,
     double data[1024];                                                         \
     FVMAssembler solver(rpn_pipeline, mesh);                                   \
     LocalAssembler context(mesh, 1, 1, data);                                  \
-    MatrixView final_view = solver.assembleLocalCell(context, global_data);    \
+    auto final_view = solver.assembleLocalCell(context, global_data);          \
     checkRes(outputStencils, final_view);                                      \
   }
 

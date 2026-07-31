@@ -2,13 +2,13 @@
 #include <cassert>
 
 int getUnkownSize(std::vector<RPNNode> rpn) {
-  int res = -1;
+  ssize_t res = -1;
   for (auto node : rpn) {
     if (node.type == OpType::Unknown) {
       assert(node.cols == 1);
       if (res == -1)
         res = node.rows;
-      assert(res == node.rows);
+      assert((size_t)res == node.rows);
     }
   }
   assert(res != -1);
@@ -35,8 +35,8 @@ size_t computeMaxTemporaryStorage(const std::vector<RPNNode> &rpn_nodes) {
 
       // Grad: Scalar (1x1) -> Vector (Dim x 1)
       // Div: Vector (Dim x 1) -> Scalar (1x1)
-      int next_r = (node.type == OpType::Grad) ? node.rows : 1;
-      int next_c = (node.type == OpType::Grad) ? node.cols : 1;
+      size_t next_r = (node.type == OpType::Grad) ? node.rows : 1;
+      size_t next_c = (node.type == OpType::Grad) ? node.cols : 1;
 
       FootprintTracker result{next_r, next_c, node.location};
       current_temp_storage += result.getMemoryCost();
@@ -51,7 +51,8 @@ size_t computeMaxTemporaryStorage(const std::vector<RPNNode> &rpn_nodes) {
       stack.pop_back();
       current_temp_storage -= (left.getMemoryCost() + right.getMemoryCost());
 
-      int res_r = 1, res_c = 1;
+      size_t res_r = 1;
+      size_t res_c = 1;
       if (node.type == OpType::Add) {
         res_r = left.rows;
         res_c = left.cols;

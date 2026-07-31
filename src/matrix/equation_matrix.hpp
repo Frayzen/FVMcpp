@@ -1,31 +1,60 @@
 #pragma once
 #include "equation.hpp"
 #include <cassert>
+#include <iomanip>
 
-class EquationsMatrix {
+class EquationMatrix {
 private:
-  double *data_ptr;
-  int comps_per_eq; // Number of components per equation (num_neighbors + 2)
-  int total_eqs;    // 1 if CellCenter, num_neighbors if FaceCenter/Staggered
+  double *dataPtr;
+  size_t _rows;
+  size_t _cols;
+  size_t equationCoeffs;
 
 public:
-  EquationsMatrix(double *ptr, int neighbors, int total_equations)
-      : data_ptr(ptr), total_eqs(total_equations) {
-    comps_per_eq = neighbors + 2;
+  size_t rows() const { return _rows; }
+
+  size_t cols() const { return _cols; }
+
+  EquationMatrix(double *ptr, size_t rows, size_t cols, size_t equationCoeffs)
+      : dataPtr(ptr), _rows(rows), _cols(cols), equationCoeffs(equationCoeffs) {
   }
 
-  int getComponentsPerEquation() const { return comps_per_eq; }
-  int getTotalEquations() const { return total_eqs; }
-  int totalStrideSize() const { return comps_per_eq * total_eqs; }
-
-  Equation getEquation(int eq_idx) {
-    assert(eq_idx >= 0 && eq_idx < total_eqs);
-    return Equation(data_ptr + (eq_idx * comps_per_eq), comps_per_eq);
+  Equation operator()(size_t row, size_t col) {
+    assert(row < _rows);
+    assert(col < _cols);
+    size_t eqStride = equationCoeffs;
+    size_t eqId = row * _cols + col;
+    return Equation(dataPtr + (eqId * eqStride), equationCoeffs);
   }
 
-  const Equation getEquation(int eq_idx) const {
-    assert(eq_idx >= 0 && eq_idx < total_eqs);
-    return Equation(const_cast<double *>(data_ptr) + (eq_idx * comps_per_eq),
-                    comps_per_eq);
+  const Equation operator()(size_t row, size_t col) const {
+    assert(row < _rows);
+    assert(col < _cols);
+    size_t eqStride = equationCoeffs;
+    size_t eqId = row * _cols + col;
+    return Equation(dataPtr + (eqId * eqStride), equationCoeffs);
+  }
+
+  void copy(EquationMatrix &other) const {
+    size_t dataSize = _cols * _rows * equationCoeffs;
+    for (size_t i = 0; i < dataSize; i++)
+      other.dataPtr[i] = dataPtr[i];
+  }
+
+  EquationMatrix &operator*=(double factor) {
+    size_t dataSize = _cols * _rows * equationCoeffs;
+    for (size_t i = 0; i < dataSize; i++)
+      dataPtr[i] *= factor;
+    return (*this);
   }
 };
+
+inline std::ostream &operator<<(std::ostream &os, const EquationMatrix &mat) {
+  for (size_t i = 0; i < mat.rows(); i++) {
+    for (size_t j = 0; j < mat.cols(); j++) {
+      os << std::setw(8) << mat(i, j);
+    }
+    os << "\n";
+  }
+  return os;
+}

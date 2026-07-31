@@ -1,6 +1,6 @@
 #include "assembler.hpp"
 
-MatrixView
+EquationMatrixSet
 FVMAssembler::assembleLocalCell(LocalAssembler &context,
                                 const std::vector<double> &global_data) {
 
@@ -58,10 +58,11 @@ FVMAssembler::assemble(const std::vector<double> &global_data) {
   size_t cur = 0;
   for (CellId cellId : topo.cells()) {
     LocalAssembler local_assembler(
-        mesh, cellId, Dim,
+        mesh, cellId, dim,
         &device_scratch_buffer[cellId * peak_thread_stack_size * 20]);
-    // local_assembler.debug = cellId == 44;
-    MatrixView final_view = assembleLocalCell(local_assembler, global_data);
+    local_assembler.debug = true;
+    EquationMatrixSet final_view =
+        assembleLocalCell(local_assembler, global_data);
     // std::cout << "--- Cell [" << cellId
     //           << "] Assembled Local Block System ---\n";
     // std::cout << final_view;
@@ -69,13 +70,12 @@ FVMAssembler::assemble(const std::vector<double> &global_data) {
     auto faces = topo.getCellFaces(cellId);
     auto nbNeighbour = faces.size;
 
+    assert(final_view.getRows() == sizeUnknownVec);
     assert(final_view.getCols() == 1);
-    assert(final_view.getEquationsPerMatrix() == 1); // assert cell centered
-    assert(final_view.getNumNeighbors() == nbNeighbour);
+    assert(final_view.size() == 1); // assert cell centered
 
-    for (int i = 0; i < sizeUnknownVec; i++) {
-      auto equation = final_view.cellEquations(i, 0).getEquation(0);
-
+    for (size_t i = 0; i < sizeUnknownVec; i++) {
+      Equation equation = final_view[0](i, 0);
       size_t row = cellId * sizeUnknownVec + i;
       res.set(cur++, equation.self(), row, row);
       for (size_t nId = 0; nId < nbNeighbour; nId++) {

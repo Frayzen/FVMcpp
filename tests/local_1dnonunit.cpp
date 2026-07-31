@@ -19,12 +19,10 @@ TEST_CASE("Non-unit mesh values", "[non-unit-mesh][values]") {
     LocalAssembler context(mesh, 1, 1, data);
 
     // Interior cell
-    MatrixView view = solver.assembleLocalCell(context, global_data);
+    EquationMatrixSet view = solver.assembleLocalCell(context, global_data);
 
-    auto eqs = view.cellEquations(0, 0);
-    REQUIRE(eqs.getTotalEquations() == 1);
-
-    auto eq = eqs.getEquation(0);
+    REQUIRE(view.size() == 1);
+    auto eq = view[0](0, 0);
 
     // dx = 2 -> 1/dx² = 1/4
     REQUIRE(eq.self() == Catch::Approx(-0.5));
@@ -44,12 +42,10 @@ TEST_CASE("Non-unit mesh values", "[non-unit-mesh][values]") {
     FVMAssembler solver(pipeline, mesh);
     LocalAssembler context(mesh, 1, 1, data);
 
-    MatrixView view = solver.assembleLocalCell(context, global_data);
+    EquationMatrixSet view = solver.assembleLocalCell(context, global_data);
 
-    auto eqs = view.cellEquations(0, 0);
-    REQUIRE(eqs.getTotalEquations() == 1);
-
-    auto eq = eqs.getEquation(0);
+    REQUIRE(view.size() == 1);
+    auto eq = view[0](0, 0);
 
     REQUIRE(eq.self() == Catch::Approx(1.0));
     REQUIRE(eq.constant() == Catch::Approx(3.0));
@@ -69,12 +65,10 @@ TEST_CASE("Non-unit mesh values", "[non-unit-mesh][values]") {
     FVMAssembler solver(pipeline, mesh);
     LocalAssembler context(mesh, 1, 1, data);
 
-    MatrixView view = solver.assembleLocalCell(context, global_data);
+    EquationMatrixSet view = solver.assembleLocalCell(context, global_data);
 
-    auto eqs = view.cellEquations(0, 0);
-    REQUIRE(eqs.getTotalEquations() == 1);
-
-    auto eq = eqs.getEquation(0);
+    REQUIRE(view.size() == 1);
+    auto eq = view[0](0, 0);
 
     // u + Laplacian(u)
     // self = 1 - 2/dx² = 1 - 2/4 = 0.5

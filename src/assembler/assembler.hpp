@@ -13,18 +13,18 @@ private:
   Mesh mesh;
   size_t peak_thread_stack_size;
 
-  const int sizeUnknownVec;
-  const int Dim;
+  const size_t sizeUnknownVec;
+  const size_t dim;
 
 public:
   FVMAssembler(std::vector<RPNNode> rpn, Mesh m)
       : rpn_pipeline(std::move(rpn)), mesh(std::move(m)),
         peak_thread_stack_size(computeMaxTemporaryStorage(rpn_pipeline)),
-        sizeUnknownVec(getUnkownSize(rpn_pipeline)), Dim(m.geometry.dimension) {
+        sizeUnknownVec(getUnkownSize(rpn_pipeline)), dim(m.geometry.dimension) {
   }
 
-  MatrixView assembleLocalCell(LocalAssembler &context,
-                               const std::vector<double> &global_data);
+  EquationMatrixSet assembleLocalCell(LocalAssembler &context,
+                                      const std::vector<double> &global_data);
 
   LinearSystemMatrix assemble(const std::vector<double> &global_data);
 };

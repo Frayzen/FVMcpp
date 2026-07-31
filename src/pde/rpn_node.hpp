@@ -39,8 +39,8 @@ enum class FVMLocation { CellCenter, FaceCenter, Unknown };
 // Flat RPN descriptor modified with explicit matrix bounds
 struct RPNNode {
   OpType type;
-  int rows;
-  int cols;
+  size_t rows;
+  size_t cols;
   FVMLocation location;
   size_t data_index;
   size_t data_size;
