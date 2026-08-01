@@ -10,40 +10,40 @@ private:
    * contains an equation of equationCoeffs coefficients.
    */
   double *data_ptr;
-  size_t rows;
-  size_t cols;
+  size_t _rows;
+  size_t _cols;
   size_t equationCoeffs;
   size_t amountMatrix;
 
 public:
   EquationMatrixSet(double *ptr, size_t r, size_t c, size_t equationCoeffs,
                     size_t amountMatrix)
-      : data_ptr(ptr), rows(r), cols(c), equationCoeffs(equationCoeffs),
+      : data_ptr(ptr), _rows(r), _cols(c), equationCoeffs(equationCoeffs),
         amountMatrix(amountMatrix) {}
 
   size_t amountCoeffs() const { return equationCoeffs; }
-  size_t getRows() const { return rows; }
-  size_t getCols() const { return cols; }
-  size_t spatialSize() const { return rows * cols; }
+  size_t rows() const { return _rows; }
+  size_t cols() const { return _cols; }
+  size_t spatialSize() const { return _rows * _cols; }
   double *data() const { return data_ptr; }
 
   size_t size() const { return amountMatrix; }
 
   size_t requiredAllocationSize() const {
-    return rows * cols * equationCoeffs * amountMatrix;
+    return _rows * _cols * equationCoeffs * amountMatrix;
   }
 
   EquationMatrix operator[](size_t matId) {
     assert(matId < amountMatrix);
-    size_t matrixStride = rows * cols * equationCoeffs;
-    return EquationMatrix(data_ptr + (matId * matrixStride), rows, cols,
+    size_t matrixStride = _rows * _cols * equationCoeffs;
+    return EquationMatrix(data_ptr + (matId * matrixStride), _rows, _cols,
                           equationCoeffs);
   }
 
   EquationMatrix operator[](size_t matId) const {
     assert(matId < amountMatrix);
-    size_t matrixStride = rows * cols * equationCoeffs;
-    return EquationMatrix(data_ptr + (matId * matrixStride), rows, cols,
+    size_t matrixStride = _rows * _cols * equationCoeffs;
+    return EquationMatrix(data_ptr + (matId * matrixStride), _rows, _cols,
                           equationCoeffs);
   }
 

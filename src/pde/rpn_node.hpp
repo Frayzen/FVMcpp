@@ -17,8 +17,8 @@
 
 enum class OpType {
   Unknown,
-  Constant,
-  Matrix,
+  Constant, // Scalar constant
+  Matrix,   // Matrix constant
   Add,
   Sub,
   SpaceVector,

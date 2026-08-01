@@ -26,6 +26,10 @@ private:
   double *thread_scratchpad;
   Mesh &mesh;
   CellId cellId;
+
+  EquationMatrixSet topMatSet();
+  EquationMatrixSet popMatSet();
+  EquationMatrixSet pushMatSet(const RPNNode &op, size_t amountCoeffs);
   size_t itemAmount(FVMLocation location);
   size_t coeffAmount(FVMLocation location);
   Coord getItemCoord(FVMLocation location, size_t itemId);

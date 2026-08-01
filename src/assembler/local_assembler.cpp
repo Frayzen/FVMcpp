@@ -25,12 +25,11 @@ size_t LocalAssembler::coeffAmount(FVMLocation location) {
 }
 
 void LocalAssembler::handleFunction(const RPNNode &op) {
-  StackDescriptor right = stack[stack_idx];
-  assert(right.cols == op.cols && right.rows == op.rows);
-  assert(right.matrixAmount == itemAmount(op.location));
-  assert(right.amountCoeffs == 1);
 
-  EquationMatrixSet matSet = right.getMat(thread_scratchpad);
+  EquationMatrixSet matSet = topMatSet();
+  assert(matSet.cols() == op.cols && matSet.rows() == op.rows);
+  assert(matSet.size() == itemAmount(op.location));
+  assert(matSet.amountCoeffs() == 1);
   if (debug) {
     std::cout << "--- Debug: Function " << op.type << " ---\n";
     std::cout << "Input:\n";
@@ -38,8 +37,8 @@ void LocalAssembler::handleFunction(const RPNNode &op) {
   }
   for (size_t matId = 0; matId < matSet.size(); matId++) {
     auto mat = matSet[matId];
-    for (size_t r = 0; r < right.rows; ++r) {
-      for (size_t c = 0; c < right.cols; ++c) {
+    for (size_t r = 0; r < mat.rows(); ++r) {
+      for (size_t c = 0; c < mat.cols(); ++c) {
         Equation eq = mat(r, c);
         switch (op.type) {
 #define X(Name, Fun)                                                           \
@@ -60,16 +59,31 @@ void LocalAssembler::handleFunction(const RPNNode &op) {
     }
   }
   if (debug) {
-    StackDescriptor out = stack[stack_idx];
     std::cout << "Output:\n";
-    std::cout << out.getMat(thread_scratchpad);
+    std::cout << topMatSet();
   }
 }
 
-void LocalAssembler::handleUnkown(const RPNNode &op) {
-  stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, coeffAmount(op.location),
+EquationMatrixSet LocalAssembler::pushMatSet(const RPNNode &op,
+                                             size_t amountCoeffs) {
+  stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, amountCoeffs,
                         itemAmount(op.location)};
   EquationMatrixSet matSet = stack[stack_idx].getMat(thread_scratchpad);
+  scratch_ptr += matSet.requiredAllocationSize();
+  return matSet;
+}
+
+EquationMatrixSet LocalAssembler::topMatSet() {
+  return stack[stack_idx].getMat(thread_scratchpad);
+}
+EquationMatrixSet LocalAssembler::popMatSet() {
+  EquationMatrixSet matSet = stack[stack_idx].getMat(thread_scratchpad);
+  stack_idx--;
+  return matSet;
+}
+
+void LocalAssembler::handleUnkown(const RPNNode &op) {
+  EquationMatrixSet matSet = pushMatSet(op, coeffAmount(op.location));
   for (size_t matId = 0; matId < matSet.size(); matId++) {
     auto mat = matSet[matId];
     for (size_t r = 0; r < op.rows; ++r) {
@@ -90,8 +104,6 @@ void LocalAssembler::handleUnkown(const RPNNode &op) {
     std::cout << "Output:\n";
     std::cout << matSet;
   }
-
-  scratch_ptr += matSet.requiredAllocationSize();
 }
 
 Coord LocalAssembler::getItemCoord(FVMLocation location, size_t itemId) {
@@ -119,8 +131,7 @@ Coord LocalAssembler::getItemCoord(FVMLocation location, size_t itemId) {
 
 void LocalAssembler::handleSpaceVar(const RPNNode &op) {
   assert(op.cols == 1);
-  stack[++stack_idx] = {scratch_ptr, op.rows, 1, 1, itemAmount(op.location)};
-  EquationMatrixSet matSet = stack[stack_idx].getMat(thread_scratchpad);
+  EquationMatrixSet matSet = pushMatSet(op, 1);
   for (size_t matId = 0; matId < matSet.size(); matId++) {
     EquationMatrix mat = matSet[matId];
     Coord coord = getItemCoord(op.location, matId);
@@ -141,14 +152,11 @@ void LocalAssembler::handleSpaceVar(const RPNNode &op) {
       assert(false && "Unsupported operation in handleSpaceVar()");
     }
   }
-  scratch_ptr += matSet.requiredAllocationSize();
 }
 
 void LocalAssembler::handleConstantOrMatrix(
     const RPNNode &op, const std::vector<double> &global_data) {
-  stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, 1,
-                        itemAmount(op.location)};
-  EquationMatrixSet matSet = stack[stack_idx].getMat(thread_scratchpad);
+  EquationMatrixSet matSet = pushMatSet(op, 1);
 
   for (size_t matId = 0; matId < matSet.size(); matId++) {
     auto mat = matSet[matId];
@@ -166,20 +174,20 @@ void LocalAssembler::handleConstantOrMatrix(
     std::cout << "Output:\n";
     std::cout << matSet;
   }
-  scratch_ptr += matSet.requiredAllocationSize();
 }
 
 void LocalAssembler::handleGrad(const RPNNode &op) {
-  StackDescriptor right = stack[stack_idx--];
-  assert(op.cols == dim && op.rows == right.rows);
-  assert(right.cols == 1 && right.rows == op.rows);
-  assert(right.matrixAmount == itemAmount(FVMLocation::CellCenter));
+  EquationMatrixSet cellMatSet = popMatSet(); // CellCenter
+  size_t amountCoeffs =
+      std::max(cellMatSet.amountCoeffs(), coeffAmount(op.location));
+  EquationMatrixSet gradMatSet = pushMatSet(op, amountCoeffs); // FaceCenter
+
+  assert(op.cols == dim && op.rows == cellMatSet.rows());
+  assert(cellMatSet.cols() == 1 && cellMatSet.rows() == op.rows);
+  assert(cellMatSet.size() == itemAmount(FVMLocation::CellCenter));
   assert(op.location == FVMLocation::FaceCenter);
-  stack[++stack_idx] = {scratch_ptr, op.rows, op.cols,
-                        coeffAmount(FVMLocation::FaceCenter),
-                        itemAmount(FVMLocation::FaceCenter)};
-  EquationMatrix cellMat = right.getMat(thread_scratchpad)[0];
-  EquationMatrixSet gradMatSet = stack[stack_idx].getMat(thread_scratchpad);
+
+  EquationMatrix cellMat = cellMatSet[0]; // CellCenter
 
   Coord bary(mesh.cellBarycenters()[cellId]);
 
@@ -231,27 +239,20 @@ void LocalAssembler::handleGrad(const RPNNode &op) {
     std::cout << "FaceCenter Output:\n";
     std::cout << gradMatSet << "\n";
   }
-
-  scratch_ptr += gradMatSet.requiredAllocationSize();
 }
 
 void LocalAssembler::handleDiv(const RPNNode &op) {
-  StackDescriptor right = stack[stack_idx--]; // Pops FaceCenter argument
-  assert(right.cols == dim && right.rows == op.rows);
-  assert(right.matrixAmount == itemAmount(FVMLocation::FaceCenter));
+
+  EquationMatrixSet facesMatSet = popMatSet();
+  EquationMatrixSet cellMatSet = pushMatSet(op, facesMatSet.amountCoeffs());
+  assert(facesMatSet.cols() == dim && facesMatSet.rows() == op.rows);
+  assert(facesMatSet.size() == itemAmount(FVMLocation::FaceCenter));
   assert(op.cols == 1);
   assert(op.location == FVMLocation::CellCenter);
-  const EquationMatrixSet facesMatSet = right.getMat(thread_scratchpad);
-
-  stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, right.amountCoeffs,
-                        itemAmount(FVMLocation::CellCenter)};
-
-  EquationMatrixSet cellMatSet = stack[stack_idx].getMat(thread_scratchpad);
   EquationMatrix cellMat = cellMatSet[0];
   for (size_t r = 0; r < cellMat.rows(); r++)
     for (size_t c = 0; c < cellMat.cols(); c++)
       cellMat(r, c).fill(0);
-
   double area = mesh.cellVolumes()[cellId];
 
   // divergence is approximated as
@@ -282,24 +283,21 @@ void LocalAssembler::handleDiv(const RPNNode &op) {
     std::cout << "FaceCenter Input:\n";
     std::cout << facesMatSet;
     std::cout << "CellCenter Output:\n";
-    std::cout << cellMatSet;
+    std::cout << facesMatSet;
   }
-
-  scratch_ptr += cellMatSet.requiredAllocationSize();
 }
 
 void LocalAssembler::handleBinaryOperation(const RPNNode &op) {
 
   bool is_binary = (op.type == OpType::Add || op.type == OpType::Sub ||
                     op.type == OpType::Multiply || op.type == OpType::Dot);
-  StackDescriptor right = stack[stack_idx--];
-  StackDescriptor left = (is_binary) ? stack[stack_idx--] : StackDescriptor{};
-  size_t amountCoeffs = std::max(right.amountCoeffs, left.amountCoeffs);
-  stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, amountCoeffs,
-                        itemAmount(op.location)};
 
-  EquationMatrixSet leftMatSet = left.getMat(thread_scratchpad);
-  EquationMatrixSet rightMatSet = right.getMat(thread_scratchpad);
+  EquationMatrixSet rightMatSet = popMatSet();
+  EquationMatrixSet leftMatSet = is_binary ? popMatSet() : topMatSet();
+  size_t amountCoeffs =
+      std::max(leftMatSet.amountCoeffs(), rightMatSet.amountCoeffs());
+  EquationMatrixSet resMatSet = pushMatSet(op, amountCoeffs);
+
   if (debug) {
     std::cout << "--- Debug: Binary Operation " << op.type << " ---\n";
     std::cout << "Left Input:\n";
@@ -308,7 +306,6 @@ void LocalAssembler::handleBinaryOperation(const RPNNode &op) {
     std::cout << rightMatSet;
   }
 
-  EquationMatrixSet resMatSet = stack[stack_idx].getMat(thread_scratchpad);
   assert(!resMatSet.overlapsWith(leftMatSet));
   assert(!resMatSet.overlapsWith(rightMatSet));
 
@@ -317,8 +314,6 @@ void LocalAssembler::handleBinaryOperation(const RPNNode &op) {
     std::cout << "Result Output:\n";
     std::cout << resMatSet;
   }
-
-  scratch_ptr += resMatSet.requiredAllocationSize();
 }
 
 void LocalAssembler::apply(const RPNNode &op, const EquationMatrixSet &left,
@@ -329,12 +324,9 @@ void LocalAssembler::apply(const RPNNode &op, const EquationMatrixSet &left,
   case OpType::Add:
   case OpType::Sub: {
     assert(left.size() == right.size() && res.size() == left.size());
-    assert(left.getRows() == right.getRows() &&
-           res.getRows() == left.getRows());
-    assert(left.getCols() == right.getCols() &&
-           res.getCols() == left.getCols());
-    assert(left.getRows() == right.getRows() &&
-           res.getRows() == left.getRows());
+    assert(left.rows() == right.rows() && res.rows() == left.rows());
+    assert(left.cols() == right.cols() && res.cols() == left.cols());
+    assert(left.rows() == right.rows() && res.rows() == left.rows());
     for (size_t i = 0; i < res.size(); ++i) {
       auto leftMat = left[i];
       auto rightMat = right[i];
@@ -353,7 +345,7 @@ void LocalAssembler::apply(const RPNNode &op, const EquationMatrixSet &left,
   } break;
   case OpType::Multiply:
     assert(left.size() == right.size());
-    if (left.getRows() == 1 && left.getCols() == 1) {
+    if (left.rows() == 1 && left.cols() == 1) {
       for (size_t i = 0; i < res.size(); i++) {
         double factor = left[i](0, 0).constant();
         auto resMat = res[i];
@@ -362,6 +354,7 @@ void LocalAssembler::apply(const RPNNode &op, const EquationMatrixSet &left,
       }
     } else {
       assert(left.amountCoeffs() == 1 || right.amountCoeffs() == 1);
+      assert(left.cols() == right.rows());
 
       for (size_t i = 0; i < left.size(); ++i) {
         auto leftMat = left[i];
@@ -395,25 +388,6 @@ void LocalAssembler::apply(const RPNNode &op, const EquationMatrixSet &left,
     break;
   case OpType::Dot: {
     assert(false && "NOT IMPLEMENTED YET");
-    // assert(left.getCols() == right.getRows());
-    // assert(left.getRows() == right.getCols());
-    // assert(left.spatialSize() == right.spatialSize());
-    // res.fill(0.0);
-    // EquationMatrix res_mat = res.cellEquations(0, 0);
-    // for (size_t i = 0; i < left.spatialSize(); ++i) {
-    //   EquationMatrix l_mat =
-    //       left.cellEquations(i / left.getCols(), i % left.getCols());
-    //   EquationMatrix r_mat =
-    //       right.cellEquations(i / left.getCols(), i % left.getCols());
-    //   for (size_t e = 0; e < res_mat.getTotalEquations(); ++e) {
-    //     Equation e_res = res_mat.getEquation(e);
-    //     Equation e_l = l_mat.getEquation(e);
-    //     Equation e_r = r_mat.getEquation(e);
-    //     for (size_t comp = 0; comp < e_res.size(); ++comp) {
-    //       e_res[comp] += e_l[comp] * e_r[comp];
-    //     }
-    //   }
-    // }
   } break;
   default:
     std::cerr << "Unsupported operation in apply(): " << op.type << "\n";
@@ -423,6 +397,5 @@ void LocalAssembler::apply(const RPNNode &op, const EquationMatrixSet &left,
 
 EquationMatrixSet LocalAssembler::getFinalView() {
   assert(stack_idx == 0);
-  auto &s = stack[stack_idx];
-  return s.getMat(thread_scratchpad);
+  return topMatSet();
 }

@@ -76,8 +76,8 @@ FVMAssembler::assemble(const std::vector<double> &global_data) {
     auto faces = topo.getCellFaces(cellId);
     auto nbNeighbour = faces.size;
 
-    assert(final_view.getRows() == sizeUnknownVec);
-    assert(final_view.getCols() == 1);
+    assert(final_view.rows() == sizeUnknownVec);
+    assert(final_view.cols() == 1);
     assert(final_view.size() == 1); // assert cell centered
 
     for (size_t i = 0; i < sizeUnknownVec; i++) {

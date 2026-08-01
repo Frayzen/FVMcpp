@@ -77,14 +77,6 @@ Expression Expression::operator-(Expression b) {
 Expression Expression::operator*(Expression b) {
   auto dim = checkDimensions((*this), b);
   auto loc = checkLocations((*this), b);
-
-  if (type == OpType::Constant) {
-    Expression expr(OpType::Multiply, b.rows, b.cols, dim, loc);
-    expr.children.push_back(std::move(*this));
-    expr.children.push_back(std::move(b));
-    return expr;
-  }
-
   assert(cols == b.rows);
   Expression expr(OpType::Multiply, rows, b.cols, dim, loc);
   expr.children.push_back(std::move(*this));
@@ -92,8 +84,11 @@ Expression Expression::operator*(Expression b) {
   return expr;
 }
 Expression Expression::operator*(double val) {
-  Expression scalar(OpType::Constant, 1, 1, dim, FVMLocation::Unknown, {val});
-  return scalar * (*this);
+  Expression scalar(OpType::Constant, 1, 1, dim, location, {val});
+  Expression expr(OpType::Multiply, rows, cols, dim, location);
+  expr.children.push_back(std::move(scalar));
+  expr.children.push_back(std::move(*this));
+  return expr;
 }
 
 Expression Expression::operator+(double b) {

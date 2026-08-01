@@ -16,12 +16,12 @@ void checkRes(std::initializer_list<StencilRes> stencil_initializer,
               EquationMatrixSet final_view) {
   std::vector stencils(stencil_initializer);
   REQUIRE(stencils.size() ==
-          static_cast<size_t>(final_view.getCols() * final_view.getRows()));
+          static_cast<size_t>(final_view.cols() * final_view.rows()));
   int cur = 0;
   REQUIRE(final_view.size() == 1);
   auto mat = final_view[0];
-  for (size_t i = 0; i < final_view.getRows(); i++) {
-    for (size_t j = 0; j < final_view.getCols(); j++) {
+  for (size_t i = 0; i < final_view.rows(); i++) {
+    for (size_t j = 0; j < final_view.cols(); j++) {
       auto eq = mat(i, j);
       auto stencil = stencils[cur++];
       REQUIRE(eq.constant() == Catch::Approx(stencil.constant));
