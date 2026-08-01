@@ -23,6 +23,11 @@ public:
 
   double &self() { return data_ptr[1]; }
   const double &self() const { return data_ptr[1]; }
+  double selfOr(double v) const {
+    if (amountCoefficient > 0)
+      return data_ptr[1];
+    return v;
+  }
 
   double &constant() { return data_ptr[0]; }
   const double &constant() const { return data_ptr[0]; }
@@ -31,6 +36,12 @@ public:
   double &neighbor(size_t neighbor_idx) {
     assert((neighbor_idx + 2) < amountCoefficient);
     return data_ptr[2 + neighbor_idx];
+  }
+
+  double neighborOr(size_t neighbor_idx, double v) const {
+    if ((neighbor_idx + 2) < amountCoefficient)
+      return data_ptr[2 + neighbor_idx];
+    return v;
   }
   const double &neighbor(size_t neighbor_idx) const {
     assert((neighbor_idx + 2) < amountCoefficient);
@@ -47,20 +58,39 @@ public:
     return data_ptr[idx];
   }
 
+  void copy(Equation &to) {
+    assert(size() <= to.size());
+    for (size_t i = 0; i < size(); i++) {
+      if (i < to.size())
+        to.data_ptr[i] = data_ptr[i];
+      else
+        to.data_ptr[i] = 0;
+    }
+  }
+
+  void multiplyContribute(Equation &other, double v) {
+    assert(other.size() <= size());
+    for (size_t i = 0; i < other.size(); i++)
+      data_ptr[i] += other.data_ptr[i] * v;
+  }
+
+  Equation &operator+=(Equation &&other) {
+    assert(other.size() <= size());
+    for (size_t i = 0; i < other.size(); i++)
+      data_ptr[i] += other.data_ptr[i];
+    return (*this);
+  }
+
+  Equation &operator-=(Equation &&other) {
+    assert(other.size() <= size());
+    for (size_t i = 0; i < other.size(); i++)
+      data_ptr[i] -= other.data_ptr[i];
+    return (*this);
+  }
+
   void fill(double val) {
     for (size_t i = 0; i < amountCoefficient; i++)
       data_ptr[i] = val;
-  }
-
-  void multiplyContribute(const Equation &rhs, Equation &res) const {
-    assert(rhs.amountCoefficient == amountCoefficient);
-    auto lhsconst = constant();
-    auto rhsconst = rhs.constant();
-    for (size_t i = 1; i < amountCoefficient; i++) {
-      assert(data_ptr[i] == 0 || rhs[i] == 0);
-      res[i] += rhsconst * data_ptr[i] + lhsconst * rhs[i];
-    }
-    res.constant() += lhsconst * rhsconst;
   }
 };
 

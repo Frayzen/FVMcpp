@@ -23,7 +23,6 @@ private:
   size_t dim;
   size_t scratch_ptr;
   StackDescriptor stack[16];
-  size_t stack_idx;
   double *thread_scratchpad;
   Mesh &mesh;
   CellId cellId;
@@ -32,11 +31,11 @@ private:
   Coord getItemCoord(FVMLocation location, size_t itemId);
 
 public:
+  ssize_t stack_idx;
   bool debug;
   LocalAssembler(Mesh &m, CellId cellId, int dim, double *thread_scratchpad)
-      : dim(dim), scratch_ptr(0), stack(), stack_idx(-1),
-        thread_scratchpad(thread_scratchpad), mesh(m), cellId(cellId),
-        debug(false) {}
+      : dim(dim), scratch_ptr(0), stack(), thread_scratchpad(thread_scratchpad),
+        mesh(m), cellId(cellId), stack_idx(-1), debug(false) {}
 
   void handleFunction(const RPNNode &op);
   void handleUnkown(const RPNNode &op);
@@ -57,3 +56,5 @@ public:
 
   EquationMatrixSet getFinalView();
 };
+
+void dbg();

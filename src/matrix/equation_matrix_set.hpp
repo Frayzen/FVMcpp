@@ -21,6 +21,7 @@ public:
       : data_ptr(ptr), rows(r), cols(c), equationCoeffs(equationCoeffs),
         amountMatrix(amountMatrix) {}
 
+  size_t amountCoeffs() const { return equationCoeffs; }
   size_t getRows() const { return rows; }
   size_t getCols() const { return cols; }
   size_t spatialSize() const { return rows * cols; }
@@ -29,7 +30,7 @@ public:
   size_t size() const { return amountMatrix; }
 
   size_t requiredAllocationSize() const {
-    return static_cast<size_t>(rows * cols * equationCoeffs * amountMatrix);
+    return rows * cols * equationCoeffs * amountMatrix;
   }
 
   EquationMatrix operator[](size_t matId) {
@@ -50,11 +51,15 @@ public:
     return other.data_ptr < (data_ptr + requiredAllocationSize()) &&
            other.data_ptr > data_ptr;
   }
+
+  friend std::ostream &operator<<(std::ostream &os,
+                                  const EquationMatrixSet &matrixSet);
 };
 
 inline std::ostream &operator<<(std::ostream &os,
                                 const EquationMatrixSet &matrixSet) {
-  std::cout << "----------- Matrix Set -----------" << std::endl;
+  std::cout << "----------- Matrix Set (" << matrixSet.data_ptr
+            << ") -----------" << std::endl;
   for (size_t i = 0; i < matrixSet.size(); i++) {
     auto mat = matrixSet[i];
     std::cout << "MATRIX [" << i << "] (SIZE " << mat.rows() << "x"

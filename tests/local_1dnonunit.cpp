@@ -45,12 +45,11 @@ TEST_CASE("Non-unit mesh values", "[non-unit-mesh][values]") {
     EquationMatrixSet view = solver.assembleLocalCell(context, global_data);
 
     REQUIRE(view.size() == 1);
+    REQUIRE(view.amountCoeffs() == 2);
     auto eq = view[0](0, 0);
 
     REQUIRE(eq.self() == Catch::Approx(1.0));
     REQUIRE(eq.constant() == Catch::Approx(3.0));
-    REQUIRE(eq.neighbor(0) == Catch::Approx(0.0));
-    REQUIRE(eq.neighbor(1) == Catch::Approx(0.0));
   }
 
   SECTION("Reaction-diffusion on non-unit mesh") {

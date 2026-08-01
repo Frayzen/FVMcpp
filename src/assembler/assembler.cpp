@@ -6,6 +6,10 @@ FVMAssembler::assembleLocalCell(LocalAssembler &context,
 
   for (size_t i = 0; i < rpn_pipeline.size(); ++i) {
     const RPNNode &op = rpn_pipeline[i];
+    if (context.debug) {
+      std::cout << "HANDLE " << op.type << std::endl;
+      std::cout << "BEFORE STACK IDX IS " << context.stack_idx << std::endl;
+    }
 
     switch (op.type) {
     case OpType::Unknown:
@@ -36,6 +40,8 @@ FVMAssembler::assembleLocalCell(LocalAssembler &context,
       context.handleBinaryOperation(op);
       break;
     }
+    if (context.debug)
+      std::cout << "AFTER STACK IDX IS " << context.stack_idx << std::endl;
   }
   return context.getFinalView();
 }
@@ -60,7 +66,7 @@ FVMAssembler::assemble(const std::vector<double> &global_data) {
     LocalAssembler local_assembler(
         mesh, cellId, dim,
         &device_scratch_buffer[cellId * peak_thread_stack_size * 20]);
-    local_assembler.debug = true;
+    // local_assembler.debug = cellId == 15;
     EquationMatrixSet final_view =
         assembleLocalCell(local_assembler, global_data);
     // std::cout << "--- Cell [" << cellId

@@ -25,9 +25,9 @@ void checkRes(std::initializer_list<StencilRes> stencil_initializer,
       auto eq = mat(i, j);
       auto stencil = stencils[cur++];
       REQUIRE(eq.constant() == Catch::Approx(stencil.constant));
-      REQUIRE(eq.self() == Catch::Approx(stencil.self));
-      REQUIRE(eq.neighbor(0) == Catch::Approx(stencil.left));
-      REQUIRE(eq.neighbor(1) == Catch::Approx(stencil.right));
+      REQUIRE(eq.selfOr(0.0) == Catch::Approx(stencil.self));
+      REQUIRE(eq.neighborOr(0, 0.0) == Catch::Approx(stencil.left));
+      REQUIRE(eq.neighborOr(1, 0.0) == Catch::Approx(stencil.right));
     }
   }
 }

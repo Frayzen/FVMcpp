@@ -6,7 +6,7 @@ std::ostream &operator<<(std::ostream &os, Equation eq) {
     for (size_t n = 0; n < eq.size() - 2; ++n)
       os << "neighbour " << n << ":" << eq.neighbor(n) << ", ";
   }
-  if (eq.size() > 0)
+  if (eq.size() > 1)
     os << "self:" << eq.self() << ",";
   os << "const:" << eq.constant() << "]\n";
   return os;
