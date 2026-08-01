@@ -39,7 +39,7 @@ void checkRes(std::initializer_list<StencilRes> stencil_initializer,
     auto [global_data, rpn_pipeline] = pde_system.create();                    \
     double data[1024];                                                         \
     FVMAssembler solver(rpn_pipeline, mesh);                                   \
-    LocalAssembler context(mesh, 1, 1, data);                                  \
+    LocalAssembler context(mesh, 1, data, FVMLocation::CellCenter);            \
     auto final_view = solver.assembleLocalCell(context, global_data);          \
     checkRes(outputStencils, final_view);                                      \
   }

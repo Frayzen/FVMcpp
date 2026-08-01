@@ -2,33 +2,10 @@
 #include "mesh/coord.hpp"
 #include "pde/rpn_node.hpp"
 
-size_t LocalAssembler::itemAmount(FVMLocation location) {
-  // Always assume cell centered for now
-  // TODO: change to not cell centered
-  if (location == FVMLocation::CellCenter)
-    return 1;
-  if (location == FVMLocation::FaceCenter)
-    return mesh.topology.getCellFaces(cellId).size;
-  assert("Unsupported location");
-  return 0;
-}
-
-size_t LocalAssembler::coeffAmount(FVMLocation location) {
-  // Always assume cell centered for now
-  // TODO: change to not cell centered
-  if (location == FVMLocation::CellCenter)
-    return 2;
-  if (location == FVMLocation::FaceCenter)
-    return mesh.topology.getCellFaces(cellId).size + 2;
-  assert("Unsupported location");
-  return 0;
-}
-
 void LocalAssembler::handleFunction(const RPNNode &op) {
-
-  EquationMatrixSet matSet = topMatSet();
+  EquationMatrixSet matSet = memoryManager.topMatSet();
   assert(matSet.cols() == op.cols && matSet.rows() == op.rows);
-  assert(matSet.size() == itemAmount(op.location));
+  assert(matSet.size() == itemCounter.itemAmount(op.location));
   assert(matSet.amountCoeffs() == 1);
   if (debug) {
     std::cout << "--- Debug: Function " << op.type << " ---\n";
@@ -60,30 +37,13 @@ void LocalAssembler::handleFunction(const RPNNode &op) {
   }
   if (debug) {
     std::cout << "Output:\n";
-    std::cout << topMatSet();
+    std::cout << memoryManager.topMatSet();
   }
 }
 
-EquationMatrixSet LocalAssembler::pushMatSet(const RPNNode &op,
-                                             size_t amountCoeffs) {
-  stack[++stack_idx] = {scratch_ptr, op.rows, op.cols, amountCoeffs,
-                        itemAmount(op.location)};
-  EquationMatrixSet matSet = stack[stack_idx].getMat(thread_scratchpad);
-  scratch_ptr += matSet.requiredAllocationSize();
-  return matSet;
-}
-
-EquationMatrixSet LocalAssembler::topMatSet() {
-  return stack[stack_idx].getMat(thread_scratchpad);
-}
-EquationMatrixSet LocalAssembler::popMatSet() {
-  EquationMatrixSet matSet = stack[stack_idx].getMat(thread_scratchpad);
-  stack_idx--;
-  return matSet;
-}
-
 void LocalAssembler::handleUnkown(const RPNNode &op) {
-  EquationMatrixSet matSet = pushMatSet(op, coeffAmount(op.location));
+  EquationMatrixSet matSet =
+      memoryManager.pushMatSet(op, itemCounter.coeffAmount(op.location));
   for (size_t matId = 0; matId < matSet.size(); matId++) {
     auto mat = matSet[matId];
     for (size_t r = 0; r < op.rows; ++r) {
@@ -106,35 +66,12 @@ void LocalAssembler::handleUnkown(const RPNNode &op) {
   }
 }
 
-Coord LocalAssembler::getItemCoord(FVMLocation location, size_t itemId) {
-  // Always assume cell centered for now
-  // TODO: change to not cell centered
-  switch (location) {
-  case FVMLocation::CellCenter:
-    assert(itemId < 1);
-    return mesh.cellBarycenters()[cellId];
-  case FVMLocation::FaceCenter: {
-    auto faces = mesh.topology.getCellFaces(cellId);
-    assert(itemId < faces.size);
-    return mesh.faceBarycenters()[faces[itemId]];
-  }
-  case FVMLocation::Unknown:
-    std::cerr << "Unsupported operation in getItemCoord(): " << location
-              << "\n";
-    assert(false && "Unsupported operation in handleSpaceVar()");
-    return Coord(3);
-  }
-  std::cerr << "Unsupported operation in getItemCoord(): " << location << "\n";
-  assert(false && "Unsupported operation in handleSpaceVar()");
-  return Coord(3);
-}
-
 void LocalAssembler::handleSpaceVar(const RPNNode &op) {
   assert(op.cols == 1);
-  EquationMatrixSet matSet = pushMatSet(op, 1);
+  EquationMatrixSet matSet = memoryManager.pushMatSet(op, 1);
   for (size_t matId = 0; matId < matSet.size(); matId++) {
     EquationMatrix mat = matSet[matId];
-    Coord coord = getItemCoord(op.location, matId);
+    Coord coord = itemCounter.getItemCoords(op.location, matId);
     if (op.type == OpType::SpaceVector) {
       for (size_t i = 0; i < op.rows; ++i) {
         Equation eq = mat(i, 0);
@@ -156,7 +93,7 @@ void LocalAssembler::handleSpaceVar(const RPNNode &op) {
 
 void LocalAssembler::handleConstantOrMatrix(
     const RPNNode &op, const std::vector<double> &global_data) {
-  EquationMatrixSet matSet = pushMatSet(op, 1);
+  EquationMatrixSet matSet = memoryManager.pushMatSet(op, 1);
 
   for (size_t matId = 0; matId < matSet.size(); matId++) {
     auto mat = matSet[matId];
@@ -177,14 +114,15 @@ void LocalAssembler::handleConstantOrMatrix(
 }
 
 void LocalAssembler::handleGrad(const RPNNode &op) {
-  EquationMatrixSet cellMatSet = popMatSet(); // CellCenter
+  EquationMatrixSet cellMatSet = memoryManager.popMatSet(); // CellCenter
   size_t amountCoeffs =
-      std::max(cellMatSet.amountCoeffs(), coeffAmount(op.location));
-  EquationMatrixSet gradMatSet = pushMatSet(op, amountCoeffs); // FaceCenter
+      std::max(cellMatSet.amountCoeffs(), itemCounter.coeffAmount(op.location));
+  EquationMatrixSet gradMatSet =
+      memoryManager.pushMatSet(op, amountCoeffs); // FaceCenter
 
-  assert(op.cols == dim && op.rows == cellMatSet.rows());
+  assert(op.cols == dimension && op.rows == cellMatSet.rows());
   assert(cellMatSet.cols() == 1 && cellMatSet.rows() == op.rows);
-  assert(cellMatSet.size() == itemAmount(FVMLocation::CellCenter));
+  assert(cellMatSet.size() == itemCounter.itemAmount(FVMLocation::CellCenter));
   assert(op.location == FVMLocation::FaceCenter);
 
   EquationMatrix cellMat = cellMatSet[0]; // CellCenter
@@ -243,10 +181,11 @@ void LocalAssembler::handleGrad(const RPNNode &op) {
 
 void LocalAssembler::handleDiv(const RPNNode &op) {
 
-  EquationMatrixSet facesMatSet = popMatSet();
-  EquationMatrixSet cellMatSet = pushMatSet(op, facesMatSet.amountCoeffs());
-  assert(facesMatSet.cols() == dim && facesMatSet.rows() == op.rows);
-  assert(facesMatSet.size() == itemAmount(FVMLocation::FaceCenter));
+  EquationMatrixSet facesMatSet = memoryManager.popMatSet();
+  EquationMatrixSet cellMatSet =
+      memoryManager.pushMatSet(op, facesMatSet.amountCoeffs());
+  assert(facesMatSet.cols() == dimension && facesMatSet.rows() == op.rows);
+  assert(facesMatSet.size() == itemCounter.itemAmount(FVMLocation::FaceCenter));
   assert(op.cols == 1);
   assert(op.location == FVMLocation::CellCenter);
   EquationMatrix cellMat = cellMatSet[0];
@@ -264,7 +203,7 @@ void LocalAssembler::handleDiv(const RPNNode &op) {
     Coord normalVec = mesh.faceNormal(cellId, faceId).normalized();
     for (size_t r = 0; r < op.rows; ++r) {
       Equation eqOut = cellMat(r, 0);
-      for (size_t c = 0; c < dim; c++) {
+      for (size_t c = 0; c < dimension; c++) {
         const Equation eqFace = faceMat(r, c);
         assert(eqOut.size() == eqFace.size());
         for (size_t i = 0; i < eqOut.size(); i++)
@@ -292,11 +231,12 @@ void LocalAssembler::handleBinaryOperation(const RPNNode &op) {
   bool is_binary = (op.type == OpType::Add || op.type == OpType::Sub ||
                     op.type == OpType::Multiply || op.type == OpType::Dot);
 
-  EquationMatrixSet rightMatSet = popMatSet();
-  EquationMatrixSet leftMatSet = is_binary ? popMatSet() : topMatSet();
+  EquationMatrixSet rightMatSet = memoryManager.popMatSet();
+  EquationMatrixSet leftMatSet =
+      is_binary ? memoryManager.popMatSet() : memoryManager.topMatSet();
   size_t amountCoeffs =
       std::max(leftMatSet.amountCoeffs(), rightMatSet.amountCoeffs());
-  EquationMatrixSet resMatSet = pushMatSet(op, amountCoeffs);
+  EquationMatrixSet resMatSet = memoryManager.pushMatSet(op, amountCoeffs);
 
   if (debug) {
     std::cout << "--- Debug: Binary Operation " << op.type << " ---\n";
@@ -396,6 +336,5 @@ void LocalAssembler::apply(const RPNNode &op, const EquationMatrixSet &left,
 }
 
 EquationMatrixSet LocalAssembler::getFinalView() {
-  assert(stack_idx == 0);
-  return topMatSet();
+  return memoryManager.topMatSet();
 }

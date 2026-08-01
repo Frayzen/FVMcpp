@@ -32,6 +32,8 @@ public:
     assert(geometry.nodes.size() >= topology.numNodes());
   }
 
+  const Dimension dimension() const { return geometry.dimension; }
+
   const CellValue<double> cellVolumes();
   const FaceValue<double> faceSurfaces();
 

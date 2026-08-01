@@ -1,7 +1,8 @@
 #pragma once
+#include <cstdint>
 class Dimension {
 private:
-  enum Value : char {
+  enum Value : uint8_t {
     d_one = 1,
     d_two = 2,
     d_three = 3,
@@ -11,7 +12,7 @@ private:
 public:
   Dimension(int v) : val(static_cast<Value>(v)) {}
 
-  operator int() const { return static_cast<int>(val); }
+  operator uint8_t() const { return val; }
 
   static const Dimension one;
   static const Dimension two;

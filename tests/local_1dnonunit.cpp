@@ -16,7 +16,7 @@ TEST_CASE("Non-unit mesh values", "[non-unit-mesh][values]") {
 
     double data[1024] = {};
     FVMAssembler solver(pipeline, mesh);
-    LocalAssembler context(mesh, 1, 1, data);
+    LocalAssembler context(mesh, 1, data, FVMLocation::CellCenter);
 
     // Interior cell
     EquationMatrixSet view = solver.assembleLocalCell(context, global_data);
@@ -40,7 +40,7 @@ TEST_CASE("Non-unit mesh values", "[non-unit-mesh][values]") {
 
     double data[1024] = {};
     FVMAssembler solver(pipeline, mesh);
-    LocalAssembler context(mesh, 1, 1, data);
+    LocalAssembler context(mesh, 1, data, FVMLocation::CellCenter);
 
     EquationMatrixSet view = solver.assembleLocalCell(context, global_data);
 
@@ -62,7 +62,7 @@ TEST_CASE("Non-unit mesh values", "[non-unit-mesh][values]") {
 
     double data[1024] = {};
     FVMAssembler solver(pipeline, mesh);
-    LocalAssembler context(mesh, 1, 1, data);
+    LocalAssembler context(mesh, 1, data, FVMLocation::CellCenter);
 
     EquationMatrixSet view = solver.assembleLocalCell(context, global_data);
 

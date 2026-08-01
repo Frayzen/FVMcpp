@@ -6,10 +6,8 @@ FVMAssembler::assembleLocalCell(LocalAssembler &context,
 
   for (size_t i = 0; i < rpn_pipeline.size(); ++i) {
     const RPNNode &op = rpn_pipeline[i];
-    if (context.debug) {
+    if (context.debug)
       std::cout << "HANDLE " << op.type << std::endl;
-      std::cout << "BEFORE STACK IDX IS " << context.stack_idx << std::endl;
-    }
 
     switch (op.type) {
     case OpType::Unknown:
@@ -40,8 +38,6 @@ FVMAssembler::assembleLocalCell(LocalAssembler &context,
       context.handleBinaryOperation(op);
       break;
     }
-    if (context.debug)
-      std::cout << "AFTER STACK IDX IS " << context.stack_idx << std::endl;
   }
   return context.getFinalView();
 }
@@ -61,11 +57,13 @@ FVMAssembler::assemble(const std::vector<double> &global_data) {
   LinearSystemMatrix res(sizePerUnkown * sizeUnknownVec,
                          topo.numCells() * sizeUnknownVec, sizeUnknownVec);
 
+  // auto [cellUsed, faceUsed, nodeUsed] = getItemCountFlags(rpn_pipeline);
   size_t cur = 0;
   for (CellId cellId : topo.cells()) {
     LocalAssembler local_assembler(
-        mesh, cellId, dim,
-        &device_scratch_buffer[cellId * peak_thread_stack_size * 20]);
+        mesh, cellId,
+        &device_scratch_buffer[cellId * peak_thread_stack_size * 20],
+        FVMLocation::CellCenter);
     // local_assembler.debug = cellId == 15;
     EquationMatrixSet final_view =
         assembleLocalCell(local_assembler, global_data);
@@ -74,7 +72,6 @@ FVMAssembler::assemble(const std::vector<double> &global_data) {
     // std::cout << final_view;
 
     auto faces = topo.getCellFaces(cellId);
-    auto nbNeighbour = faces.size;
 
     assert(final_view.rows() == sizeUnknownVec);
     assert(final_view.cols() == 1);
@@ -84,7 +81,7 @@ FVMAssembler::assemble(const std::vector<double> &global_data) {
       Equation equation = final_view[0](i, 0);
       size_t row = cellId * sizeUnknownVec + i;
       res.set(cur++, equation.self(), row, row);
-      for (size_t nId = 0; nId < nbNeighbour; nId++) {
+      for (size_t nId = 0; nId < faces.size; nId++) {
         if (!topo.isBoundaryFace(faces[nId])) {
           CellId neighCellId = topo.getCellNeighbour(cellId, nId);
           auto nCoeff = neighCellId * sizeUnknownVec + i;

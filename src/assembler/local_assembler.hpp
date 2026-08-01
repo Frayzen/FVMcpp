@@ -1,45 +1,28 @@
 #pragma once
 
+#include "assembler/memory_manager.hpp"
 #include "matrix/equation_matrix_set.hpp"
 #include "mesh/mesh.hpp"
 #include "mesh/mesh_items/item_id.hpp"
 #include "pde/rpn_node.hpp"
 #include <cassert>
 
-struct StackDescriptor {
-  size_t offset;
-  size_t rows;
-  size_t cols;
-  size_t amountCoeffs;
-  size_t matrixAmount;
-  EquationMatrixSet getMat(double *thread_scratchpad) {
-    return EquationMatrixSet(thread_scratchpad + offset, rows, cols,
-                             amountCoeffs, matrixAmount);
-  }
-};
-
 class LocalAssembler {
 private:
-  size_t dim;
-  size_t scratch_ptr;
-  StackDescriptor stack[16];
-  double *thread_scratchpad;
   Mesh &mesh;
+  MemoryManager memoryManager;
+  LocalItemCounter itemCounter;
+  size_t dimension = mesh.dimension();
   CellId cellId;
 
-  EquationMatrixSet topMatSet();
-  EquationMatrixSet popMatSet();
-  EquationMatrixSet pushMatSet(const RPNNode &op, size_t amountCoeffs);
-  size_t itemAmount(FVMLocation location);
-  size_t coeffAmount(FVMLocation location);
-  Coord getItemCoord(FVMLocation location, size_t itemId);
-
 public:
-  ssize_t stack_idx;
   bool debug;
-  LocalAssembler(Mesh &m, CellId cellId, int dim, double *thread_scratchpad)
-      : dim(dim), scratch_ptr(0), stack(), thread_scratchpad(thread_scratchpad),
-        mesh(m), cellId(cellId), stack_idx(-1), debug(false) {}
+  LocalAssembler(Mesh &m, CellId cellId, double *thread_scratchpad,
+                 FVMLocation location)
+      : mesh(m), memoryManager(itemCounter, thread_scratchpad),
+        itemCounter(mesh, location, cellId), cellId(cellId), debug(false) {
+    itemCounter.precompute(true, true, true);
+  }
 
   void handleFunction(const RPNNode &op);
   void handleUnkown(const RPNNode &op);
