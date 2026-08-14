@@ -1,25 +1,34 @@
 #pragma once
 
 #include "ast.hpp"
-#include "equation/ast/ast_values.hpp"
 
 class ASTPlus : public AST {
 public:
-  ASTPlus(ASTPtr left, ASTPtr right) {
-    children.push_back(left);
-    children.push_back(right);
+  template <typename... Args> ASTPlus(Args &&...elements) {
+    children = {std::forward<Args>(elements)...};
   }
 
   std::ostream &print(std::ostream &os) const override { return os << "+"; }
+  ASTPtr copy() const override {
+    auto res = std::make_shared<ASTPlus>();
+    for (auto c : children)
+      res->children.push_back(c->copy());
+    return res;
+  }
 };
 
 class ASTMultiply : public AST {
 public:
-  ASTMultiply(ASTPtr left, ASTPtr right) {
-    children.push_back(left);
-    children.push_back(right);
+  template <typename... Args> ASTMultiply(Args &&...elements) {
+    children = {std::forward<Args>(elements)...};
   }
   std::ostream &print(std::ostream &os) const override { return os << "*"; }
+  ASTPtr copy() const override {
+    auto res = std::make_shared<ASTMultiply>();
+    for (auto c : children)
+      res->children.push_back(c->copy());
+    return res;
+  }
 };
 
 std::shared_ptr<ASTPlus> operator+(ASTPtr left, ASTPtr right);

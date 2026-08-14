@@ -14,8 +14,9 @@ int main() {
   Mesh mesh = createCartesianGrid({0, 0}, {1, 1}, {15, 15});
 
   PDE pde(2, ASTLocationCell, [&](const Unknown &u, const ASTIndex &j) {
-    auto res = matrix({{u(j), 1}, {-1, 0}}) * u(j) +
-               sumFaces(j, [&](const ASTIndex &l) { return u(l); });
+    auto m = matrix({{u(j), 1}, {-1, 0}});
+    auto res =
+        m * u(j) + m + m * sumFaces(j, [&](const ASTIndex &l) { return u(l); });
     std::cout << *res << std::endl;
     return res;
   });

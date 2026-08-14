@@ -8,7 +8,7 @@
 class AST;
 using ASTPtr = std::shared_ptr<AST>;
 
-class AST {
+class AST : public std::enable_shared_from_this<AST> {
 protected:
   std::vector<ASTPtr> children;
 
@@ -41,39 +41,42 @@ protected:
   }
 
 public:
+  virtual ASTPtr copy() const = 0;
+  template <typename ASTType> auto checkType() {
+    return dynamic_cast<ASTType *>(this);
+  }
+
   std::vector<ASTPtr> &getChildren() { return children; }
   const std::vector<ASTPtr> &getChildren() const { return children; }
 
-  // Bottom-up rewrite: transform children first, then let `rule` possibly
-  // replace the current node. `rule` returns either the same node (no
-  // change) or a brand-new subtree.
-  template <typename Rule> static ASTPtr transform(ASTPtr node, Rule &&rule) {
-    for (auto &child : node->children)
-      child = transform(std::move(child), rule);
-    return rule(std::move(node));
+  // ---- DFS (pre-order): visit node BEFORE its children ----
+  // Visitor signature: void(const AST&) or bool(const AST&) to allow early stop
+  template <typename Visitor> void dfsPreOrder(Visitor &&visit) {
+    if constexpr (std::is_invocable_r_v<bool, Visitor, const AST &>) {
+      if (!visit(*this))
+        return; // visitor returns false -> stop this branch
+    } else {
+      visit(*this);
+    }
+    for (auto &child : children)
+      child->dfsPreOrder(std::forward<Visitor>(visit));
   }
 
-  // // ---- DFS (pre-order): visit node BEFORE its children ----
-  // // Visitor signature: void(const AST&) or bool(const AST&) to allow early
-  // stop template <typename Visitor> void dfsPreOrder(Visitor &&visit) const {
-  //   if constexpr (std::is_invocable_r_v<bool, Visitor, const AST &>) {
-  //     if (!visit(*this))
-  //       return; // visitor returns false -> stop this branch
-  //   } else {
-  //     visit(*this);
-  //   }
-  //   for (auto &child : children)
-  //     child->dfsPreOrder(std::forward<Visitor>(visit));
-  // }
-
   // // ---- DFS (post-order): visit node AFTER its children ----
-  // template <typename Visitor> void dfsPostOrder(Visitor &&visit) const {
-  //   for (auto &child : children)
-  //     child->dfsPostOrder(std::forward<Visitor>(visit));
-  //   visit(*this);
-  // }
+  template <typename Visitor> ASTPtr transformDfsPostOrder(Visitor &&visit) {
+    auto newChildren = std::vector<ASTPtr>();
+    for (size_t i = 0; i < children.size(); i++) {
+      ASTPtr res =
+          children[i]->transformDfsPostOrder(std::forward<Visitor>(visit));
+      if (res != nullptr)
+        newChildren.push_back(res);
+    }
+    this->children = newChildren;
+    ASTPtr res = visit(*this);
+    return res;
+  }
 
-  // // ---- BFS: level by level ----
+  // ---- BFS: level by level ----
   // template <typename Visitor> void bfs(Visitor &&visit) const {
   //   std::queue<const AST *> q;
   //   q.push(this);
@@ -115,12 +118,19 @@ public:
   const uint8_t value;
   const ASTLocation type;
   static uint8_t nextIndex;
+
   ASTIndex(ASTLocation type) : value(nextIndex++), type(type) {}
+  ASTIndex(ASTLocation type, uint8_t value) : value(value), type(type) {}
+
   friend class AST;
   friend class PDE;
 
   std::ostream &print(std::ostream &os) const override {
     return os << "ASTIndex(" << (size_t)value << " at " << type << ")";
+  }
+
+  ASTPtr copy() const override {
+    return std::make_shared<ASTIndex>(type, value);
   }
 };
 inline uint8_t ASTIndex::nextIndex = 0;

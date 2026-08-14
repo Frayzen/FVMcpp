@@ -19,6 +19,8 @@ public:
   std::ostream &print(std::ostream &os) const override {
     return os << "ASTScalar(" << scalar << ")";
   }
+
+  ASTPtr copy() const override { return std::make_shared<ASTScalar>(scalar); }
 };
 struct ASTMatrixCoeff {
   std::variant<double, ASTPtr> v;
@@ -32,20 +34,17 @@ struct ASTMatrixCoeff {
 
 class ASTMatrix : public ASTValue {
 
-  std::vector<ASTPtr> data;
-
 public:
+  ASTMatrix(size_t width, size_t height) : ASTValue(width, height) {};
   ASTMatrix(
       std::initializer_list<std::initializer_list<ASTMatrixCoeff>> initializer)
-      : ASTValue(initializer.begin()->size(), initializer.size()),
-        data(width * height) {
+      : ASTValue(initializer.begin()->size(), initializer.size()) {
     assert(initializer.size() != 0);
     auto ref = initializer.begin()->size();
-    size_t i = 0;
     for (auto &row : initializer) {
       assert(row.size() == ref);
       for (auto &coeff : row) {
-        data[i++] = std::visit(
+        children.push_back(std::visit(
             [](auto &&v) -> ASTPtr {
               using T = std::decay_t<decltype(v)>;
               if constexpr (std::is_same_v<T, double>)
@@ -53,17 +52,20 @@ public:
               else
                 return v;
             },
-            coeff.v);
+            coeff.v));
       }
     }
   }
 
   std::ostream &print(std::ostream &os) const override {
     os << "ASTMatrix(width: " << width << " | height : " << height << ")";
-    // os << "\n";
-    // for (ssize_t i = 0; i < width * height; i++)
-    //   os << *data[i] << "\n";
     return os;
+  }
+  ASTPtr copy() const override {
+    auto res = std::make_shared<ASTMatrix>(width, height);
+    for (auto c : children)
+      res->children.push_back(c->copy());
+    return res;
   }
 };
 
