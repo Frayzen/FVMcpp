@@ -10,6 +10,7 @@ public:
   const ssize_t height;
   ASTValue(size_t width, size_t height) : width(width), height(height) {}
 };
+using ASTValuePtr = std::shared_ptr<ASTValue>;
 
 class ASTScalar : public ASTValue {
 public:
@@ -23,13 +24,12 @@ public:
   ASTPtr copy() const override { return std::make_shared<ASTScalar>(scalar); }
 };
 struct ASTMatrixCoeff {
-  std::variant<double, ASTPtr> v;
+  std::variant<double, ASTValuePtr> v;
 
   ASTMatrixCoeff(double d) : v(d) {}
   ASTMatrixCoeff(int i)
       : v(static_cast<double>(i)) {} // disambiguate int explicitly
-  template <typename T, typename = std::enable_if_t<std::is_base_of_v<AST, T>>>
-  ASTMatrixCoeff(std::shared_ptr<T> p) : v(ASTPtr(std::move(p))) {}
+  ASTMatrixCoeff(ASTValuePtr p) : v(p) {}
 };
 
 class ASTMatrix : public ASTValue {

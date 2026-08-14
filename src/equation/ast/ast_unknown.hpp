@@ -1,20 +1,23 @@
 #pragma once
 #include "ast.hpp"
 #include "ast_values.hpp"
+#include <cstdint>
 
 class ASTUnknown : public ASTValue {
 public:
   const ASTIndex index;
+  const uint16_t unknownId;
 
   std::ostream &print(std::ostream &os) const override {
-    return os << "ASTUnknown (size: " << height << " | id: " << index << ")";
+    return os << "ASTUnknown (index: " << index
+              << " | unknownId: " << (size_t)unknownId << ")";
   }
 
-  ASTUnknown(const ASTIndex &index, size_t size)
-      : ASTValue(1, size), index(index) {};
+  ASTUnknown(const ASTIndex &index, size_t unknownId)
+      : ASTValue(1, 1), index(index), unknownId(unknownId) {};
 
   ASTPtr copy() const override {
-    return std::make_shared<ASTUnknown>(index, height);
+    return std::make_shared<ASTUnknown>(index, unknownId);
   }
 };
 
@@ -26,6 +29,14 @@ private:
 public:
   const size_t size;
   auto operator()(const ASTIndex &index) const {
-    return std::make_shared<ASTUnknown>(ASTUnknown(index, size));
+    auto res = std::make_shared<ASTMatrix>(1, size);
+    auto &children = res->getChildren();
+    for (size_t i = 0; i < size; i++)
+      children.push_back(std::make_shared<ASTUnknown>(index, i));
+    return res;
+  }
+
+  auto operator()(const ASTIndex &index, size_t unknownId) const {
+    return std::make_shared<ASTUnknown>(index, unknownId);
   }
 };
