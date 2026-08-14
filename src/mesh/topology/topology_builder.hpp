@@ -15,13 +15,13 @@ public:
   size_t numCells() const { return cell_to_faces.size(); }
   size_t numFaces() const { return face_to_nodes.size(); }
   size_t numNodes() const { return nbNodes; }
-  template <ItemType itemType> constexpr size_t numItems() {
+  template <ItemId itemType> constexpr size_t numItems() {
     switch (itemType) {
-    case ItemType::cell:
+    case ItemId::cell:
       return numCells();
-    case ItemType::face:
+    case ItemId::face:
       return numFaces();
-    case ItemType::node:
+    case ItemId::node:
       return numNodes();
     default:
       static_assert(false && "Unknown item");

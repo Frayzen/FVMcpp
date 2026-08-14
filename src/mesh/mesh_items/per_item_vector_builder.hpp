@@ -3,7 +3,7 @@
 #include "mesh/mesh_items/per_item_vector.hpp"
 #include <vector>
 
-template <ItemType itemType, typename DataType> class PerItemVectorBuilder {
+template <ItemId itemType, typename DataType> class PerItemVectorBuilder {
 public:
   PerItemVectorBuilder() = default;
 
@@ -29,10 +29,10 @@ public:
 };
 
 template <typename DataType>
-using CellVectorBuilder = PerItemVectorBuilder<ItemType::cell, DataType>;
+using CellVectorBuilder = PerItemVectorBuilder<ItemId::cell, DataType>;
 
 template <typename DataType>
-using FaceVectorBuilder = PerItemVectorBuilder<ItemType::face, DataType>;
+using FaceVectorBuilder = PerItemVectorBuilder<ItemId::face, DataType>;
 
 template <typename DataType>
-using NodeVectorBuilder = PerItemVectorBuilder<ItemType::node, DataType>;
+using NodeVectorBuilder = PerItemVectorBuilder<ItemId::node, DataType>;

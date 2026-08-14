@@ -1,35 +1,10 @@
 #include <cassert>
 #include <iostream>
-#include <numbers>
-#include <vector>
 
 // Include your custom header files
-#include "assembler/assembler.hpp"
-#include "io/gnuplot_writer.hpp"
+#include "equation/ast/ast.hpp"
+#include "equation/ast/pde.hpp"
 #include "mesh/mesh.hpp"
-#include "pde/symbols.hpp"
-#include "solver/solver.hpp"
-
-void printRpn(auto rpn, auto datas) {
-  // 3. Print the execution order (Stack machine visualization)
-  std::cout << "--- Generated RPN Pipeline for GPU Execution ---" << std::endl;
-  for (size_t i = 0; i < rpn.size(); ++i) {
-    const auto &node = rpn[i];
-    std::cout << "Step [" << i << "]: " << opToString(node.type)
-              << " | Dim: " << node.rows << "x" << node.cols
-              << " | Location: " << node.location;
-
-    if (node.data_size > 0) {
-      std::cout << " | Data [";
-      for (size_t d = 0; d < node.data_size; ++d) {
-        std::cout << datas[node.data_index + d]
-                  << (d == node.data_size - 1 ? "" : ", ");
-      }
-      std::cout << "]";
-    }
-    std::cout << "\n";
-  }
-}
 
 int main() {
   std::cout << "==================================================\n";
@@ -38,27 +13,14 @@ int main() {
 
   Mesh mesh = createCartesianGrid({0, 0}, {1, 1}, {15, 15});
 
-  Symbols s(mesh, 1);
+  PDE pde(2, ASTLocationCell, [&](const Unknown &u, const ASTIndex &j) {
+    auto res = matrix({{u(j), 1}, {-1, 0}}) * u(j) +
+               sumFaces(j, [&](const ASTIndex &l) { return u(l); });
+    std::cout << *res << std::endl;
+    return res;
+  });
 
-  auto u = s.createUnknown();
-  auto x = s.createXVar();
-  auto y = s.createYVar();
-
-  constexpr double pi = std::numbers::pi;
-
-  auto pde = div(grad(u)) + 8.0 * pi * pi * sin(2 * pi * x) * sin(2 * pi * y);
-
-  auto [global_data, rpn_pipeline] = pde.create();
-
-  FVMAssembler assembler(rpn_pipeline, mesh);
-
-  LinearSystemMatrix sys = assembler.assemble(global_data);
-  CellArray<double> res = solve(sys);
-  for (CellId cellId : mesh.topology.cells()) {
-    std::cout << res[cellId] << std::endl;
-  }
-
-  writeSolution("solution.dat", mesh, res);
+  pde.process();
 
   return 0;
 }

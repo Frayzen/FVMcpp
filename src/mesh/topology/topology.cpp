@@ -13,7 +13,7 @@ ItemValues<NodeId> Topology::getUnorderedFaceNodes(FaceId faceId) const {
   return face_to_nodes[faceId];
 }
 
-ItemValues<ItemIdT<ItemType::node>> Topology::getCellNodes(CellId cellId) {
+ItemValues<ItemIdT<ItemId::node>> Topology::getCellNodes(CellId cellId) {
   if (cell_to_nodes)
     return (*cell_to_nodes)[cellId];
   auto ctn_builder = CellVectorBuilder<NodeId>();

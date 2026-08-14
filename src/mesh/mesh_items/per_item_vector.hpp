@@ -4,7 +4,7 @@
 #include "mesh/mesh_items/item_values.hpp"
 #include <vector>
 
-template <ItemType itemType, typename DataType> class PerItemVector {
+template <ItemId itemType, typename DataType> class PerItemVector {
 public:
   PerItemVector() = default;
   PerItemVector(std::vector<size_t> offsets_vec,
@@ -39,10 +39,10 @@ public:
 };
 
 template <typename DataType>
-using CellVector = PerItemVector<ItemType::cell, DataType>;
+using CellVector = PerItemVector<ItemId::cell, DataType>;
 
 template <typename DataType>
-using FaceVector = PerItemVector<ItemType::face, DataType>;
+using FaceVector = PerItemVector<ItemId::face, DataType>;
 
 template <typename DataType>
-using NodeVector = PerItemVector<ItemType::node, DataType>;
+using NodeVector = PerItemVector<ItemId::node, DataType>;

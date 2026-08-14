@@ -2,7 +2,7 @@
 #include "item_id.hpp"
 #include "mesh/mesh_items/per_item_array.hpp"
 
-template <ItemType itemType, typename DataType>
+template <ItemId itemType, typename DataType>
 class PerItemValue : public PerItemArray<itemType, DataType> {
 public:
   PerItemValue(size_t size) : PerItemArray<itemType, DataType>(size, 1) {};
@@ -21,13 +21,13 @@ public:
 };
 
 template <typename DataType>
-using CellValue = PerItemValue<ItemType::cell, DataType>;
+using CellValue = PerItemValue<ItemId::cell, DataType>;
 
 template <typename DataType>
-using FaceValue = PerItemValue<ItemType::face, DataType>;
+using FaceValue = PerItemValue<ItemId::face, DataType>;
 
 template <typename DataType>
-using NodeValue = PerItemValue<ItemType::node, DataType>;
+using NodeValue = PerItemValue<ItemId::node, DataType>;
 
 template <typename DataType>
-using BoundFaceValue = PerItemValue<ItemType::boundary_face, DataType>;
+using BoundFaceValue = PerItemValue<ItemId::boundary_face, DataType>;

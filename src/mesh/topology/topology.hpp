@@ -32,13 +32,13 @@ public:
   auto faces() const { return std::views::iota(FaceId{0}, numFaces()); }
   size_t numNodes() const { return nbNodes; }
   auto nodes() const { return std::views::iota(NodeId{0}, numNodes()); }
-  template <ItemType itemType> constexpr size_t numItems() {
+  template <ItemId itemType> constexpr size_t numItems() {
     switch (itemType) {
-    case ItemType::cell:
+    case ItemId::cell:
       return numCells();
-    case ItemType::face:
+    case ItemId::face:
       return numFaces();
-    case ItemType::node:
+    case ItemId::node:
       return numNodes();
     default:
       static_assert(false && "Unknown item");
@@ -49,7 +49,7 @@ public:
   ItemValues<FaceId> getCellFaces(CellId cellId);
   OrderedItemValues<NodeId> getFaceNodes(CellId cellId, FaceId faceId);
   ItemValues<NodeId> getUnorderedFaceNodes(FaceId faceId) const;
-  ItemValues<ItemIdT<ItemType::node>> getCellNodes(CellId cellId);
+  ItemValues<ItemIdT<ItemId::node>> getCellNodes(CellId cellId);
   ItemValues<CellId> getFaceCells(FaceId faceId) const;
   CellId getCellNeighbour(CellId cellId, size_t i);
 

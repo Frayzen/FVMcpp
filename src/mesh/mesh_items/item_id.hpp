@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <limits>
 
-enum class ItemType {
+enum class ItemId {
   node = 0,
   edge = 1,
   face = 2,
@@ -15,7 +15,7 @@ enum class ItemType {
   boundary_cell = 7,
 };
 
-template <ItemType item_type> class ItemIdT {
+template <ItemId item_type> class ItemIdT {
 public:
   using base_type = uint32_t;
 
@@ -51,30 +51,29 @@ public:
 
   ~ItemIdT() = default;
 
-  template <ItemType other_item_type>
-  ItemIdT(const ItemIdT<other_item_type> &) {
+  template <ItemId other_item_type> ItemIdT(const ItemIdT<other_item_type> &) {
     static_assert(other_item_type == item_type, "wrong type of item");
   }
 
-  template <ItemType other_item_type>
+  template <ItemId other_item_type>
   ItemIdT &operator=(const ItemIdT<other_item_type> &) {
     static_assert(other_item_type == item_type, "wrong type of item");
   }
 
-  template <ItemType other_item_type>
+  template <ItemId other_item_type>
   ItemIdT &operator=(ItemIdT<other_item_type> &&) {
     static_assert(other_item_type == item_type, "wrong type of item");
   }
 };
 
-using NodeId = ItemIdT<ItemType::node>;
-using EdgeId = ItemIdT<ItemType::edge>;
-using FaceId = ItemIdT<ItemType::face>;
-using CellId = ItemIdT<ItemType::cell>;
+using NodeId = ItemIdT<ItemId::node>;
+using EdgeId = ItemIdT<ItemId::edge>;
+using FaceId = ItemIdT<ItemId::face>;
+using CellId = ItemIdT<ItemId::cell>;
 
-using BoundNodeId = ItemIdT<ItemType::boundary_node>;
-using BoundEdgeId = ItemIdT<ItemType::boundary_edge>;
-using BoundFaceId = ItemIdT<ItemType::boundary_face>;
-using BoundCellId = ItemIdT<ItemType::boundary_cell>;
+using BoundNodeId = ItemIdT<ItemId::boundary_node>;
+using BoundEdgeId = ItemIdT<ItemId::boundary_edge>;
+using BoundFaceId = ItemIdT<ItemId::boundary_face>;
+using BoundCellId = ItemIdT<ItemId::boundary_cell>;
 
 constexpr auto EmptyItem = std::numeric_limits<NodeId::base_type>::max();

@@ -3,9 +3,9 @@
 #include "kmock/view.hpp"
 #include "mesh/mesh_items/item_values.hpp"
 
-template <ItemType itemType, typename DataType> class PerItemArray {
+template <ItemId itemType, typename DataType> class PerItemArray {
 public:
-  static constexpr ItemType type{itemType};
+  static constexpr ItemId type{itemType};
   Kokkos::View<std::remove_const_t<DataType> **> data;
 
   PerItemArray() = default;
@@ -41,10 +41,10 @@ public:
 };
 
 template <typename DataType>
-using CellArray = PerItemArray<ItemType::cell, DataType>;
+using CellArray = PerItemArray<ItemId::cell, DataType>;
 
 template <typename DataType>
-using FaceArray = PerItemArray<ItemType::face, DataType>;
+using FaceArray = PerItemArray<ItemId::face, DataType>;
 
 template <typename DataType>
-using NodeArray = PerItemArray<ItemType::node, DataType>;
+using NodeArray = PerItemArray<ItemId::node, DataType>;
