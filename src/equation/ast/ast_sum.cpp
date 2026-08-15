@@ -1,5 +1,6 @@
 #include "ast_sum.hpp"
 #include "equation/ast/ast_values.hpp"
+#include <iostream>
 
 ASTPtr ASTSet::copy() const {
   auto sourceCopy = std::static_pointer_cast<ASTIndex>(sourceIndex.copy());
@@ -15,28 +16,10 @@ ASTPtr ASTSum::copy() const {
   return res;
 }
 
-ASTPtr ASTSum::leftMultiplyWithMat(ASTMatrix &left) {
-  auto res = children[0]->leftMultiplyWithMat(left);
-  auto resMat = res->checkType<ASTMatrix>();
-  for (size_t i = 0; i < resMat->height; i++) {
-    for (size_t j = 0; j < resMat->width; j++) {
-      auto dup = copy();
-      dup->getChildren()[0] = (*resMat)(i, j)->copy();
-      (*resMat)(i, j) = dup;
-    }
-  }
-  return resMat->shared_from_this();
+ASTPtr ASTSum::leftMultiplyWithMat(ASTMatrix &) {
+  assert(false && "An ASTSum cannot be multiplied");
 }
 
-ASTPtr ASTSum::additionMat(ASTMatrix &mat) {
-  auto res = children[0]->additionMat(mat);
-  auto resMat = res->checkType<ASTMatrix>();
-  for (size_t i = 0; i < resMat->height; i++) {
-    for (size_t j = 0; j < resMat->width; j++) {
-      auto dup = copy();
-      dup->getChildren()[0] = (*resMat)(i, j)->copy();
-      (*resMat)(i, j) = dup;
-    }
-  }
-  return resMat->shared_from_this();
+ASTPtr ASTSum::additionMat(ASTMatrix &) {
+  assert(false && "An ASTSum cannot be added");
 };

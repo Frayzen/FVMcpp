@@ -1,5 +1,7 @@
 #pragma once
 
+#include "equation/location.hpp"
+#include "equation/rpn/rpn.hpp"
 #include <cassert>
 #include <cstdint>
 #include <functional>
@@ -47,6 +49,7 @@ public:
     return applyToEveryCoefficient(mat, this->shared_from_this(), OpTypeAdd);
   };
   virtual ASTPtr copy() const = 0;
+  virtual RPN makeRPN() const = 0;
   template <typename ASTType> auto checkType() {
     return dynamic_cast<ASTType *>(this);
   }
@@ -61,42 +64,29 @@ public:
   void dfsPreOrder(Visitor &&visitor);
 };
 
-enum ASTLocation {
-  ASTLocationNode,
-  ASTLocationCell,
-  ASTLocationFace,
-};
-
-inline std::ostream &operator<<(std::ostream &os, const ASTLocation &loc) {
-  switch (loc) {
-  case ASTLocationNode:
-    return os << "Node";
-  case ASTLocationCell:
-    return os << "Cell";
-  case ASTLocationFace:
-    return os << "Face";
-  }
-  return os;
-}
-
 class ASTIndex : public AST {
 public:
   const uint8_t value;
-  const ASTLocation type;
+  const Location location;
   static uint8_t nextIndex;
 
-  ASTIndex(ASTLocation type) : value(nextIndex++), type(type) {}
-  ASTIndex(ASTLocation type, uint8_t value) : value(value), type(type) {}
+  ASTIndex(Location type) : value(nextIndex++), location(type) {}
+  ASTIndex(Location type, uint8_t value) : value(value), location(type) {}
 
   friend class AST;
   friend class PDE;
 
   std::ostream &print(std::ostream &os) const override {
-    return os << "ASTIndex(" << (size_t)value << " at " << type << ")";
+    return os << "ASTIndex(" << (size_t)value << " at " << location << ")";
   }
 
   ASTPtr copy() const override {
-    return std::make_shared<ASTIndex>(type, value);
+    return std::make_shared<ASTIndex>(location, value);
+  }
+
+  RPN makeRPN() const override {
+    assert(false && "Cannot make ASTIndex RPN");
+    return RPN{};
   }
 
   ASTPtr leftMultiplyWithMat(ASTMatrix &) override {

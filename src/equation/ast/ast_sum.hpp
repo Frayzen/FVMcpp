@@ -9,7 +9,7 @@ class ASTSet : public AST {
 public:
   const ASTIndex sourceIndex;
   const ASTIndex createdIndex;
-  ASTSet(const ASTIndex &sourceIndex, ASTLocation type)
+  ASTSet(const ASTIndex &sourceIndex, Location type)
       : sourceIndex(sourceIndex), createdIndex(ASTIndex(type)) {};
 
   ASTSet(const ASTIndex sourceIndex, const ASTIndex createdIndex)
@@ -21,6 +21,11 @@ public:
   }
 
   ASTPtr copy() const override;
+
+  RPN makeRPN() const override {
+    assert(false && "Cannot make ASTSet RPN");
+    return RPN{};
+  }
 };
 
 class ASTSum : public AST {
@@ -40,6 +45,17 @@ public:
 
   ASTPtr copy() const override;
 
+  RPN makeRPN() const override {
+    RPN res = children[0]->makeRPN();
+    RPNDataSum dataSum{
+        .indexRef = res.maxSimultaneousSum,
+        .location = set->createdIndex.location,
+    };
+    res.append(RPNNode(RPNTypeSum, RPNData{.dataSum = dataSum}));
+    res.maxSimultaneousSum++;
+    return res;
+  }
+
   ASTPtr leftMultiplyWithMat(ASTMatrix &left) override;
 
   ASTPtr additionMat(ASTMatrix &mat) override;
@@ -47,16 +63,16 @@ public:
 
 inline ASTPtr sumCells(const ASTIndex &index,
                        std::function<ASTPtr(const ASTIndex &)> inner) {
-  auto set = std::make_shared<ASTSet>(index, ASTLocationCell);
+  auto set = std::make_shared<ASTSet>(index, LocationCell);
   return std::make_shared<ASTSum>(set, inner);
 }
 inline ASTPtr sumFaces(const ASTIndex &index,
                        std::function<ASTPtr(const ASTIndex &)> inner) {
-  auto set = std::make_shared<ASTSet>(index, ASTLocationFace);
+  auto set = std::make_shared<ASTSet>(index, LocationFace);
   return std::make_shared<ASTSum>(set, inner);
 }
 inline ASTPtr sumNodes(const ASTIndex &index,
                        std::function<ASTPtr(const ASTIndex &)> inner) {
-  auto set = std::make_shared<ASTSet>(index, ASTLocationNode);
+  auto set = std::make_shared<ASTSet>(index, LocationNode);
   return std::make_shared<ASTSum>(set, inner);
 }

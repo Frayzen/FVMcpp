@@ -2,6 +2,7 @@
 #include "ast.hpp"
 #include "ast_values.hpp"
 #include "equation/ast/ast_operators.hpp"
+#include "equation/rpn/rpn_node.hpp"
 #include <cstdint>
 
 class ASTUnknown : public ASTAtomic {
@@ -19,6 +20,14 @@ public:
 
   ASTPtr copy() const override {
     return std::make_shared<ASTUnknown>(index, unknownId);
+  }
+
+  RPN makeRPN() const override {
+    RPNDataUnknown data{
+        .indexRef = index.value,
+        .unknownId = unknownId,
+    };
+    return RPNNode(RPNTypeUnknown, RPNData{.dataUnknown = data});
   }
 };
 

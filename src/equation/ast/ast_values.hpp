@@ -1,6 +1,7 @@
 #pragma once
 #include "equation/ast/ast.hpp"
 #include "equation/ast/ast_operators.hpp"
+#include "equation/rpn/rpn_node.hpp"
 #include <variant>
 
 class ASTUnknown;
@@ -19,6 +20,10 @@ public:
   }
 
   ASTPtr copy() const override { return std::make_shared<ASTScalar>(scalar); }
+
+  RPN makeRPN() const override {
+    return RPNNode(RPNTypeScalar, RPNData{.scalar = scalar});
+  }
 };
 struct ASTMatrixCoeff {
   std::variant<double, ASTAtomicPtr> v;
@@ -94,6 +99,11 @@ public:
     }
     return res;
   };
+
+  RPN makeRPN() const override {
+    assert(false && "Cannot make ASTMatrix RPN");
+    return RPN{};
+  }
 };
 
 inline auto matrix(

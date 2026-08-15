@@ -15,6 +15,17 @@ public:
       res->children.push_back(c->copy());
     return res;
   }
+
+  RPN makeRPN() const override {
+    RPN base;
+    for (size_t i = 0; i < children.size(); i++) {
+      auto c = children[i];
+      base.append(c->makeRPN());
+      if (i != 0)
+        base.append(RPNNode(RPNTypePlus));
+    }
+    return base;
+  }
 };
 
 class ASTMultiply : public AST {
@@ -28,6 +39,17 @@ public:
     for (auto c : children)
       res->children.push_back(c->copy());
     return res;
+  }
+
+  RPN makeRPN() const override {
+    RPN base;
+    for (size_t i = 0; i < children.size(); i++) {
+      auto c = children[i];
+      base.append(c->makeRPN());
+      if (i != 0)
+        base.append(RPNNode(RPNTypeMul));
+    }
+    return base;
   }
 };
 

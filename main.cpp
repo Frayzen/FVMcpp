@@ -13,14 +13,20 @@ int main() {
 
   Mesh mesh = createCartesianGrid({0, 0}, {1, 1}, {15, 15});
 
-  PDE pde(2, ASTLocationCell, [&](const Unknown &u, const ASTIndex &j) {
+  PDE pde(2, LocationCell, [&](const Unknown &u, const ASTIndex &j) {
     auto m = matrix({{0, 1}, {-1, 0}});
     auto I = matrix({{1, 0}, {0, 1}});
     auto res =
-        0.5 * (I * 2) * u(j) + 3 * matrix({{1}, {1}}) +
+        // 0.5 * (I * 2) * u(j) + 3 * matrix({{1}, {1}}) +
+        sumFaces(j,
+                 [&](const ASTIndex &l) {
+                   return sumNodes(l,
+                                   [&](const ASTIndex &r) { return m * u(r); });
+                 }) +
         sumFaces(j, [&](const ASTIndex &l) {
           return sumNodes(l, [&](const ASTIndex &r) { return m * u(r); });
         });
+    ;
     return res;
   });
 
