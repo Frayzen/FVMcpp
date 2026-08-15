@@ -3,7 +3,7 @@
 #include "ast_values.hpp"
 #include <cstdint>
 
-class ASTUnknown : public ASTValue {
+class ASTUnknown : public ASTAtomic {
 public:
   const ASTIndex index;
   const uint16_t unknownId;
@@ -14,7 +14,7 @@ public:
   }
 
   ASTUnknown(const ASTIndex &index, size_t unknownId)
-      : ASTValue(1, 1), index(index), unknownId(unknownId) {};
+      : index(index), unknownId(unknownId) {};
 
   ASTPtr copy() const override {
     return std::make_shared<ASTUnknown>(index, unknownId);

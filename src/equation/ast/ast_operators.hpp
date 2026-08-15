@@ -31,6 +31,6 @@ public:
   }
 };
 
-std::shared_ptr<ASTPlus> operator+(ASTPtr left, ASTPtr right);
-std::shared_ptr<ASTMultiply> operator*(ASTPtr left, ASTPtr right);
-std::shared_ptr<ASTPlus> operator-(ASTPtr left, ASTPtr right);
+ASTPtr operator+(ASTPtr left, ASTPtr right);
+ASTPtr operator*(ASTPtr left, ASTPtr right);
+ASTPtr operator-(ASTPtr left, ASTPtr right);

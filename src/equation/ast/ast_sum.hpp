@@ -36,14 +36,18 @@ public:
     children.push_back(inner(set->createdIndex));
   }
 
+  ASTSum(std::shared_ptr<ASTSet> sumSet) : set(sumSet) {}
+
   std::ostream &print(std::ostream &os) const override {
     return os << "ASTSum(set: " << *set << ")";
   }
 
   ASTPtr copy() const override {
     auto setCopy = std::static_pointer_cast<ASTSet>(set->copy());
-    return std::make_shared<ASTSum>(
-        setCopy, [&](const ASTIndex &) { return children[0]->copy(); });
+    auto res = std::make_shared<ASTSum>(setCopy);
+    for (auto c : children)
+      res->children.push_back(c->copy());
+    return res;
   }
 };
 

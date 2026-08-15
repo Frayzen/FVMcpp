@@ -2,6 +2,7 @@
 
 #include <cassert>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <ostream>
 #include <vector>
@@ -63,18 +64,8 @@ public:
   }
 
   // // ---- DFS (post-order): visit node AFTER its children ----
-  template <typename Visitor> ASTPtr transformDfsPostOrder(Visitor &&visit) {
-    auto newChildren = std::vector<ASTPtr>();
-    for (size_t i = 0; i < children.size(); i++) {
-      ASTPtr res =
-          children[i]->transformDfsPostOrder(std::forward<Visitor>(visit));
-      if (res != nullptr)
-        newChildren.push_back(res);
-    }
-    this->children = newChildren;
-    ASTPtr res = visit(*this);
-    return res;
-  }
+  using Transformer = std::function<ASTPtr(AST &)>;
+  ASTPtr transformDfsPostOrder(Transformer &&visit, bool insideMatrices = true);
 
   // ---- BFS: level by level ----
   // template <typename Visitor> void bfs(Visitor &&visit) const {

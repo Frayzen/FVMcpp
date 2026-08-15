@@ -4,18 +4,13 @@
 
 class ASTUnknown;
 
-class ASTValue : public AST {
-public:
-  const ssize_t width;
-  const ssize_t height;
-  ASTValue(size_t width, size_t height) : width(width), height(height) {}
-};
-using ASTValuePtr = std::shared_ptr<ASTValue>;
+class ASTAtomic : public AST {};
+using ASTValuePtr = std::shared_ptr<ASTAtomic>;
 
-class ASTScalar : public ASTValue {
+class ASTScalar : public ASTAtomic {
 public:
   const double scalar;
-  ASTScalar(double scalar) : ASTValue(-1, -1), scalar(scalar) {}
+  ASTScalar(double scalar) : scalar(scalar) {}
 
   std::ostream &print(std::ostream &os) const override {
     return os << "ASTScalar(" << scalar << ")";
@@ -32,13 +27,15 @@ struct ASTMatrixCoeff {
   ASTMatrixCoeff(ASTValuePtr p) : v(p) {}
 };
 
-class ASTMatrix : public ASTValue {
+class ASTMatrix : public AST {
 
 public:
-  ASTMatrix(size_t width, size_t height) : ASTValue(width, height) {};
+  size_t width;
+  size_t height;
+  ASTMatrix(size_t width, size_t height) : width(width), height(height) {};
   ASTMatrix(
       std::initializer_list<std::initializer_list<ASTMatrixCoeff>> initializer)
-      : ASTValue(initializer.begin()->size(), initializer.size()) {
+      : width(initializer.begin()->size()), height(initializer.size()) {
     assert(initializer.size() != 0);
     auto ref = initializer.begin()->size();
     for (auto &row : initializer) {
@@ -57,8 +54,10 @@ public:
     }
   }
 
+  ASTPtr operator()(size_t x, size_t y) { return children[y * width + x]; }
+
   std::ostream &print(std::ostream &os) const override {
-    os << "ASTMatrix(width: " << width << " | height : " << height << ")";
+    os << "ASTMatrix(height: " << height << " | width : " << width << ")";
     return os;
   }
   ASTPtr copy() const override {
@@ -74,11 +73,11 @@ inline auto matrix(
   return std::make_shared<ASTMatrix>(initializer);
 }
 
-auto operator+(ASTPtr left, double right);
-auto operator+(double left, ASTPtr right);
-auto operator*(ASTPtr left, double right);
-auto operator*(double left, ASTPtr right);
-auto operator-(ASTPtr left, double right);
-auto operator-(double left, ASTPtr right);
-auto operator/(ASTPtr left, double right);
-auto operator/(double left, ASTPtr right);
+ASTPtr operator+(ASTPtr left, double right);
+ASTPtr operator+(double left, ASTPtr right);
+ASTPtr operator*(ASTPtr left, double right);
+ASTPtr operator*(double left, ASTPtr right);
+ASTPtr operator-(ASTPtr left, double right);
+ASTPtr operator-(double left, ASTPtr right);
+ASTPtr operator/(ASTPtr left, double right);
+ASTPtr operator/(double left, ASTPtr right);

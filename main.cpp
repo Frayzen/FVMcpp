@@ -3,7 +3,7 @@
 
 // Include your custom header files
 #include "equation/ast/ast.hpp"
-#include "equation/ast/pde.hpp"
+#include "equation/pde/pde.hpp"
 #include "mesh/mesh.hpp"
 
 int main() {
@@ -15,9 +15,12 @@ int main() {
 
   PDE pde(2, ASTLocationCell, [&](const Unknown &u, const ASTIndex &j) {
     auto m = matrix({{0, 1}, {-1, 0}});
+    auto I = matrix({{1, 0}, {0, 1}});
     auto res =
-        m * u(j) + m + m * sumFaces(j, [&](const ASTIndex &l) { return u(l); });
-    std::cout << *res << std::endl;
+        0.5 * (I * 2) * u(j) + 3 * matrix({{1}, {1}}) +
+        sumFaces(j, [&](const ASTIndex &l) {
+          return sumNodes(l, [&](const ASTIndex &r) { return m * u(r); });
+        });
     return res;
   });
 
