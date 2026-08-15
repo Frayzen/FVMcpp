@@ -1,6 +1,7 @@
 #pragma once
 
 #include "equation/ast/ast.hpp"
+#include "equation/ast/ast_operators.hpp"
 #include <functional>
 #include <memory>
 #include <ostream>

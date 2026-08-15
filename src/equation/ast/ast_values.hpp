@@ -1,11 +1,13 @@
 #pragma once
 #include "equation/ast/ast.hpp"
+#include "equation/ast/ast_operators.hpp"
 #include <variant>
 
 class ASTUnknown;
 
 class ASTAtomic : public AST {};
-using ASTValuePtr = std::shared_ptr<ASTAtomic>;
+
+using ASTAtomicPtr = std::shared_ptr<ASTAtomic>;
 
 class ASTScalar : public ASTAtomic {
 public:
@@ -19,12 +21,12 @@ public:
   ASTPtr copy() const override { return std::make_shared<ASTScalar>(scalar); }
 };
 struct ASTMatrixCoeff {
-  std::variant<double, ASTValuePtr> v;
+  std::variant<double, ASTAtomicPtr> v;
 
   ASTMatrixCoeff(double d) : v(d) {}
   ASTMatrixCoeff(int i)
       : v(static_cast<double>(i)) {} // disambiguate int explicitly
-  ASTMatrixCoeff(ASTValuePtr p) : v(p) {}
+  ASTMatrixCoeff(ASTAtomicPtr p) : v(p) {}
 };
 
 class ASTMatrix : public AST {
@@ -66,6 +68,32 @@ public:
       res->children.push_back(c->copy());
     return res;
   }
+
+  ASTPtr leftMultiplyWithMat(ASTMatrix &left) override {
+    assert(left.width == height);
+    auto res = std::make_shared<ASTMatrix>(width, left.height);
+    for (size_t j = 0; j < left.height; j++) {
+      for (size_t i = 0; i < width; i++) {
+        ASTPtr val = left(j, 0) * (*this)(0, i);
+        for (size_t k = 1; k < left.width; k++) {
+          val = val + left(j, k) * (*this)(k, i);
+        }
+        res->getChildren().push_back(val);
+      }
+    }
+    return res;
+  }
+
+  ASTPtr additionMat(ASTMatrix &mat) override {
+    assert(mat.width == width && mat.height == height);
+    auto res = std::make_shared<ASTMatrix>(mat.width, mat.height);
+    for (size_t j = 0; j < mat.height; j++) {
+      for (size_t i = 0; i < width; i++) {
+        res->getChildren().push_back(mat(i, j) + (*this)(i, j));
+      }
+    }
+    return res;
+  };
 };
 
 inline auto matrix(

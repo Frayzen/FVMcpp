@@ -1,6 +1,19 @@
 #include "ast.hpp"
 #include "equation/ast/ast_values.hpp"
 
+ASTPtr applyToEveryCoefficient(ASTMatrix &mat, ASTPtr rhs, OpType opType) {
+  auto res = std::make_shared<ASTMatrix>(mat.width, mat.height);
+  for (size_t i = 0; i < res->height; i++) {
+    for (size_t j = 0; j < res->width; j++) {
+      if (opType == OpTypeMul)
+        res->getChildren().push_back(mat(i, j) * rhs->shared_from_this());
+      else if (opType == OpTypeAdd)
+        res->getChildren().push_back(mat(i, j) + rhs->shared_from_this());
+    }
+  }
+  return res;
+}
+
 ASTPtr AST::transformDfsPostOrder(Transformer &&visit, bool insideMatrices) {
   auto newChildren = std::vector<ASTPtr>();
   if (insideMatrices || !checkType<ASTMatrix>()) {

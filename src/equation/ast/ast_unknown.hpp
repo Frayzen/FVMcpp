@@ -1,6 +1,7 @@
 #pragma once
 #include "ast.hpp"
 #include "ast_values.hpp"
+#include "equation/ast/ast_operators.hpp"
 #include <cstdint>
 
 class ASTUnknown : public ASTAtomic {
