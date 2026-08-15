@@ -1,10 +1,51 @@
 #include "ast_operators.hpp"
 #include "equation/ast/ast_values.hpp"
 
-static bool isZero(ASTPtr &ast) {
-  if (auto scalar = ast->checkType<ASTScalar>())
-    return scalar->scalar == 0.0;
-  return false;
+static bool isZero(const ASTPtr &n) {
+  auto s = n->checkType<ASTScalar>();
+  return s && s->scalar == 0;
+}
+
+static bool isOne(const ASTPtr &n) {
+  auto s = n->checkType<ASTScalar>();
+  return s && s->scalar == 1;
+}
+
+template <typename NodeType>
+std::vector<ASTPtr> operandsOf(const ASTPtr &node) {
+  if (auto asOp = node->checkType<NodeType>()) {
+    std::vector<ASTPtr> result;
+    result.reserve(asOp->getChildren().size());
+    for (auto &c : asOp->getChildren())
+      result.push_back(c->copy());
+    return result;
+  }
+  return {node->copy()};
+}
+
+template <typename NodeType>
+ASTPtr foldConstants(std::vector<ASTPtr> operands, double identity,
+                     double (*combine)(double, double)) {
+  double acc = identity;
+  bool sawScalar = false;
+  std::vector<ASTPtr> rest;
+  rest.reserve(operands.size());
+  for (auto &op : operands) {
+    if (auto s = op->checkType<ASTScalar>()) {
+      acc = combine(acc, s->scalar);
+      sawScalar = true;
+    } else {
+      rest.push_back(std::move(op));
+    }
+  }
+  if (sawScalar && acc != identity)
+    rest.push_back(std::make_shared<ASTScalar>(acc));
+
+  if (rest.empty())
+    return std::make_shared<ASTScalar>(acc);
+  if (rest.size() == 1)
+    return rest[0];
+  return std::make_shared<NodeType>(std::move(rest));
 }
 
 ASTPtr operator+(ASTPtr left, ASTPtr right) {
@@ -16,47 +57,32 @@ ASTPtr operator+(ASTPtr left, ASTPtr right) {
     if (auto rScal = right->checkType<ASTScalar>())
       return std::make_shared<ASTScalar>(lScal->scalar + rScal->scalar);
 
-  if (auto lPlus = std::dynamic_pointer_cast<ASTPlus>(left)) {
-    auto &children = lPlus->getChildren();
-    if (auto rPlus = std::dynamic_pointer_cast<ASTPlus>(right)) {
-      for (auto c : rPlus->getChildren())
-        children.push_back(c->copy());
-    } else
-      children.push_back(right->copy());
-    return lPlus;
-  }
-  if (auto rPlus = std::dynamic_pointer_cast<ASTPlus>(right)) {
-    auto &children = right->getChildren();
-    children.insert(children.begin(), left->copy());
-    return rPlus;
-  }
-  return std::make_shared<ASTPlus>(left->copy(), right->copy());
+  auto operands = operandsOf<ASTPlus>(left);
+  auto rhsOperands = operandsOf<ASTPlus>(right);
+  operands.insert(operands.end(), std::make_move_iterator(rhsOperands.begin()),
+                  std::make_move_iterator(rhsOperands.end()));
+  return foldConstants<ASTPlus>(std::move(operands), 0.0,
+                                [](double a, double b) { return a + b; });
 }
 
 ASTPtr operator*(ASTPtr left, ASTPtr right) {
   if (isZero(left) || isZero(right))
     return std::make_shared<ASTScalar>(0);
+  if (isOne(left))
+    return right;
+  if (isOne(right))
+    return left;
   if (auto lScal = left->checkType<ASTScalar>())
     if (auto rScal = right->checkType<ASTScalar>())
       return std::make_shared<ASTScalar>(lScal->scalar * rScal->scalar);
 
-  if (auto lMul = std::dynamic_pointer_cast<ASTMultiply>(left)) {
-    auto &children = lMul->getChildren();
-    if (auto rMul = right->checkType<ASTMultiply>()) {
-      for (auto c : rMul->getChildren())
-        children.push_back(c->copy());
-    } else
-      children.push_back(right);
-    return lMul;
-  }
-  if (auto rMul = std::dynamic_pointer_cast<ASTMultiply>(right)) {
-    auto &children = right->getChildren();
-    children.insert(children.begin(), left->copy());
-    return rMul;
-  }
-  return std::make_shared<ASTMultiply>(left->copy(), right->copy());
+  auto operands = operandsOf<ASTMultiply>(left);
+  auto rhsOperands = operandsOf<ASTMultiply>(right);
+  operands.insert(operands.end(), std::make_move_iterator(rhsOperands.begin()),
+                  std::make_move_iterator(rhsOperands.end()));
+  return foldConstants<ASTMultiply>(std::move(operands), 1.0,
+                                    [](double a, double b) { return a * b; });
 }
-
 ASTPtr operator-(ASTPtr left, ASTPtr right) {
   return left + (right * std::make_shared<ASTScalar>(-1));
 }

@@ -1,7 +1,6 @@
 #include <cassert>
 #include <iostream>
 
-// Include your custom header files
 #include "equation/ast/ast.hpp"
 #include "equation/ast/ast_sum.hpp"
 #include "equation/pde/pde.hpp"

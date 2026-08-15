@@ -55,7 +55,7 @@ void PDE::process() {
   ast = ast->transformDfsPostOrder(
       [](AST &node) {
         if (node.checkType<ASTMultiply>()) {
-          std::cout << "MUL \n" << node << std::endl;
+          // std::cout << "MUL \n" << node << std::endl;
           auto firstMat = sortChildren(node);
           auto &children = node.getChildren();
           auto res = reduce(firstMat, children.end(), OpTypeMul);
@@ -68,21 +68,43 @@ void PDE::process() {
             sumContent = applyOperation(sumContent, res, OpType::OpTypeMul);
             res = (children.size() == 1) ? firstSum : node.shared_from_this();
           }
-          std::cout << "RES \n" << *res << std::endl;
+          // std::cout << "RES \n" << *res << std::endl;
           return res;
         }
         if (node.checkType<ASTPlus>()) {
+          // std::cout << "PLUS \n" << node << std::endl;
           sortChildren(node);
           auto &children = node.getChildren();
-          return reduce(children.begin(), children.end(), OpTypeAdd);
+          auto res = reduce(children.begin(), children.end(), OpTypeAdd);
+          // std::cout << "RES \n" << *res << std::endl;
+          return res;
         }
         return node.shared_from_this();
       },
       false);
   std::cout << "REDUCE\n" << *ast << "\n";
-  // std::cout << "ADD UP MATRICES\n" << *ast << "\n";
-
   auto mat = ast->checkType<ASTMatrix>();
   assert(mat);
   assert(mat->height == unknown.size && mat->width == 1);
+
+  auto equations = ast->getChildren();
+  for (auto &c : equations) {
+    // std::cout << "CHECK\n" << *c << "\n";
+    c->dfsPreOrder([](AST &node) {
+      assert(!node.checkType<ASTMatrix>());
+      return true;
+    });
+    // c = c->transformDfsPostOrder([](AST &node) {
+    //   if (ASTMultiply *sum = node.checkType<ASTMultiply>()) {
+    //     auto children = sum->getChildren();
+    //     for (ASTPtr c : children) {
+    //       if (c->checkType<ASTPlus>())
+    //       {
+
+    //       }
+    //     }
+    //   }
+    //   return node.shared_from_this();
+    // });
+  }
 };

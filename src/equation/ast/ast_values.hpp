@@ -56,7 +56,7 @@ public:
     }
   }
 
-  ASTPtr operator()(size_t x, size_t y) { return children[y * width + x]; }
+  ASTPtr &operator()(size_t x, size_t y) { return children[y * width + x]; }
 
   std::ostream &print(std::ostream &os) const override {
     os << "ASTMatrix(height: " << height << " | width : " << width << ")";

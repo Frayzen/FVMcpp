@@ -56,6 +56,9 @@ public:
 
   using Transformer = std::function<ASTPtr(AST &)>;
   ASTPtr transformDfsPostOrder(Transformer &&visit, bool insideMatrices = true);
+
+  using Visitor = std::function<bool(AST &)>;
+  void dfsPreOrder(Visitor &&visitor);
 };
 
 enum ASTLocation {

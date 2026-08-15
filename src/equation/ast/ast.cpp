@@ -28,3 +28,10 @@ ASTPtr AST::transformDfsPostOrder(Transformer &&visit, bool insideMatrices) {
   ASTPtr res = visit(*this);
   return res;
 }
+
+void AST::dfsPreOrder(Visitor &&visitor) {
+  if (!visitor(*this))
+    return;
+  for (auto &child : children)
+    child->dfsPreOrder(std::forward<Visitor>(visitor));
+}

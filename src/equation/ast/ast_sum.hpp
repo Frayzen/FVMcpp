@@ -1,7 +1,6 @@
 #pragma once
 
 #include "equation/ast/ast.hpp"
-#include "equation/ast/ast_operators.hpp"
 #include <functional>
 #include <memory>
 #include <ostream>
@@ -21,11 +20,7 @@ public:
               << ")";
   }
 
-  ASTPtr copy() const override {
-    auto sourceCopy = std::static_pointer_cast<ASTIndex>(sourceIndex.copy());
-    auto createdCopy = std::static_pointer_cast<ASTIndex>(createdIndex.copy());
-    return std::make_shared<ASTSet>(sourceIndex, createdIndex);
-  }
+  ASTPtr copy() const override;
 };
 
 class ASTSum : public AST {
@@ -43,13 +38,11 @@ public:
     return os << "ASTSum(set: " << *set << ")";
   }
 
-  ASTPtr copy() const override {
-    auto setCopy = std::static_pointer_cast<ASTSet>(set->copy());
-    auto res = std::make_shared<ASTSum>(setCopy);
-    for (auto c : children)
-      res->children.push_back(c->copy());
-    return res;
-  }
+  ASTPtr copy() const override;
+
+  ASTPtr leftMultiplyWithMat(ASTMatrix &left) override;
+
+  ASTPtr additionMat(ASTMatrix &mat) override;
 };
 
 inline ASTPtr sumCells(const ASTIndex &index,
