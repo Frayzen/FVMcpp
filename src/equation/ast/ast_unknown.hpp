@@ -1,7 +1,6 @@
 #pragma once
 #include "ast.hpp"
 #include "ast_values.hpp"
-#include "equation/ast/ast_operators.hpp"
 #include "equation/rpn/rpn_node.hpp"
 #include <cstdint>
 

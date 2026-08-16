@@ -48,17 +48,12 @@ public:
   RPN makeRPN() const override {
     RPN res = children[0]->makeRPN();
     RPNDataSum dataSum{
-        .indexRef = res.maxSimultaneousSum,
+        .indexRef = set->createdIndex.value,
         .location = set->createdIndex.location,
     };
     res.append(RPNNode(RPNTypeSum, RPNData{.dataSum = dataSum}));
-    res.maxSimultaneousSum++;
     return res;
   }
-
-  ASTPtr leftMultiplyWithMat(ASTMatrix &left) override;
-
-  ASTPtr additionMat(ASTMatrix &mat) override;
 };
 
 inline ASTPtr sumCells(const ASTIndex &index,

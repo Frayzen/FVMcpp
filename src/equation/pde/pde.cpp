@@ -6,20 +6,11 @@
 // sort the children like:
 //  [ SUMS, MATRICES, REST ]
 // and return the iterator to the first MATRICES element
-static auto sortChildren(AST &node) {
+static void sortChildren(AST &node) {
   auto &kids = node.getChildren();
-  auto firstNonSum =
-      std::stable_partition(kids.begin(), kids.end(), [](const ASTPtr &child) {
-        return std::dynamic_pointer_cast<ASTSum>(child) != nullptr;
-      });
-  auto firstNonMat =
-      std::stable_partition(firstNonSum, kids.end(), [](const ASTPtr &child) {
-        return std::dynamic_pointer_cast<ASTMatrix>(child) != nullptr;
-      });
-  std::stable_partition(firstNonMat, kids.end(), [](const ASTPtr &child) {
-    return std::dynamic_pointer_cast<ASTScalar>(child) != nullptr;
+  std::stable_partition(kids.begin(), kids.end(), [](const ASTPtr &child) {
+    return std::dynamic_pointer_cast<ASTMatrix>(child) != nullptr;
   });
-  return firstNonSum;
 }
 
 ASTPtr applyOperation(ASTPtr &lhs, ASTPtr &rhs, OpType opType) {
@@ -74,24 +65,29 @@ ASTPtr distributeSum(ASTSum &sum) {
   return sum.shared_from_this();
 }
 
+ASTPtr expandMultiplications(ASTPtr eq) {
+  return eq->transformDfsPostOrder([](AST &node) {
+    assert(!node.checkType<ASTMatrix>());
+    // if (auto mul = node.checkType<ASTMultiply>()) {
+    //   auto children = mul->getChildren();
+    //   for (auto c : children)
+    //   {
+
+    //   }
+    // }
+    return node.shared_from_this();
+  });
+}
+
 void PDE::process() {
   std::cout << "INPUT\n" << *ast << "\n";
   ast = ast->transformDfsPostOrder(
       [](AST &node) {
         if (node.checkType<ASTMultiply>()) {
           // std::cout << "MUL \n" << node << std::endl;
-          auto firstMat = sortChildren(node);
+          sortChildren(node);
           auto &children = node.getChildren();
-          auto res = reduce(firstMat, children.end(), OpTypeMul);
-          bool containsSum = firstMat != children.begin();
-          if (containsSum) {
-            children.erase(firstMat, children.end());
-            auto firstSum = children[0];
-            assert(firstSum->getChildren().size() == 1);
-            auto &sumContent = firstSum->getChildren()[0];
-            sumContent = applyOperation(sumContent, res, OpType::OpTypeMul);
-            res = (children.size() == 1) ? firstSum : node.shared_from_this();
-          }
+          auto res = reduce(children.begin(), children.end(), OpTypeMul);
           // std::cout << "RES \n" << *res << std::endl;
           return res;
         }
@@ -112,7 +108,7 @@ void PDE::process() {
         return node.shared_from_this();
       },
       false);
-  // std::cout << "REDUCE\n" << *ast << "\n";
+  std::cout << "REDUCE\n" << *ast << "\n";
   auto mat = ast->checkType<ASTMatrix>();
   assert(mat);
   assert(mat->height == unknown.size && mat->width == 1);
@@ -120,10 +116,8 @@ void PDE::process() {
   auto equations = ast->getChildren();
   for (auto &c : equations) {
     std::cout << "CHECK\n" << *c << "\n";
-    c->dfsPreOrder([](AST &node) {
-      assert(!node.checkType<ASTMatrix>());
-      return true;
-    });
-    std::cout << "TO RPN\n" << c->makeRPN() << "\n";
+    auto res = expandMultiplications(c);
+    std::cout << "BINARIZE " << *res << std::endl;
+    std::cout << "TO RPN\n" << res->makeRPN() << "\n";
   }
 };

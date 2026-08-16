@@ -5,7 +5,6 @@
 #include <vector>
 
 struct RPN {
-  size_t maxSimultaneousSum = 0;
   std::map<size_t, size_t> astToRpnIndex;
   std::vector<RPNNode> nodes;
 

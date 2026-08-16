@@ -25,6 +25,11 @@ public:
     return RPNNode(RPNTypeScalar, RPNData{.scalar = scalar});
   }
 };
+
+inline ASTPtr scalar(double scalar) {
+  return std::make_shared<ASTScalar>(scalar);
+}
+
 struct ASTMatrixCoeff {
   std::variant<double, ASTAtomicPtr> v;
 

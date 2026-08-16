@@ -1,6 +1,4 @@
 #include "ast_sum.hpp"
-#include "equation/ast/ast_values.hpp"
-#include <iostream>
 
 ASTPtr ASTSet::copy() const {
   auto sourceCopy = std::static_pointer_cast<ASTIndex>(sourceIndex.copy());
@@ -15,11 +13,3 @@ ASTPtr ASTSum::copy() const {
     res->children.push_back(c->copy());
   return res;
 }
-
-ASTPtr ASTSum::leftMultiplyWithMat(ASTMatrix &) {
-  assert(false && "An ASTSum cannot be multiplied");
-}
-
-ASTPtr ASTSum::additionMat(ASTMatrix &) {
-  assert(false && "An ASTSum cannot be added");
-};

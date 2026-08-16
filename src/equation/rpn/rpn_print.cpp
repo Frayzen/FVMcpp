@@ -19,7 +19,7 @@ std::string toString(const RPNNode &node) {
         << " | loc: " << node.data.dataSum.location << ")";
     break;
   case RPNTypeUnknown:
-    oss << "Sum (index: " << node.data.dataUnknown.indexRef
+    oss << "Unknown (index: " << node.data.dataUnknown.indexRef
         << " | id: " << node.data.dataUnknown.unknownId << ")";
     break;
   }
