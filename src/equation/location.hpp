@@ -1,7 +1,7 @@
 #pragma once
 
 #include <ostream>
-enum Location {
+enum Location : char {
   LocationNode,
   LocationFace,
   LocationCell,

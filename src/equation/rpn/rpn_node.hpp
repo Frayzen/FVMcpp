@@ -6,19 +6,27 @@
 enum RPNType {
   RPNTypeScalar,
   RPNTypeMul,
+  RPNTypeContribute,
   RPNTypePlus,
-  RPNTypeSum,
+  RPNTypeSumBegin,
+  RPNTypeSumEnd,
   RPNTypeUnknown,
+  RpnTypeSin,
+  RpnTypeCos,
 };
 inline int arity(RPNType type) {
   switch (type) {
   case RPNTypeMul:
   case RPNTypePlus:
+  case RPNTypeSumEnd:
     return 2;
-  case RPNTypeSum:
+  case RpnTypeSin:
+  case RpnTypeCos:
+  case RPNTypeContribute:
     return 1;
   case RPNTypeUnknown:
   case RPNTypeScalar:
+  case RPNTypeSumBegin:
     return 0;
   }
   assert(false && "Unhandle RPN");
@@ -30,21 +38,28 @@ struct RPNDataUnknown {
   size_t unknownId;
 };
 
-struct RPNDataSum {
-  size_t indexRef;
+struct RPNDataSumEnd {
+  uint8_t createIndex;
+};
+
+struct RPNDataSumBegin {
+  uint8_t sourceIndexRef;
+  uint8_t createIndex;
   Location location;
+  size_t amountChildren;
 };
 union RPNData {
   double scalar;
   uint64_t id;
   RPNDataUnknown dataUnknown;
-  RPNDataSum dataSum;
+  RPNDataSumBegin dataSumBegin;
+  RPNDataSumEnd dataSumEnd;
 };
 
 struct RPN;
 struct RPNNode {
-  const RPNData data;
-  const RPNType type;
+  RPNData data;
+  RPNType type;
 
   RPNNode() = delete;
   RPNNode(RPNType type, RPNData data) : data(data), type(type) {}

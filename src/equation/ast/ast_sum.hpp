@@ -1,6 +1,7 @@
 #pragma once
 
 #include "equation/ast/ast.hpp"
+#include "equation/ast/ast_function.hpp"
 #include <functional>
 #include <memory>
 #include <ostream>
@@ -28,7 +29,7 @@ public:
   }
 };
 
-class ASTSum : public AST {
+class ASTSum : public ASTFunction {
 public:
   const std::shared_ptr<ASTSet> set;
   ASTSum(std::shared_ptr<ASTSet> sumSet,
@@ -46,12 +47,17 @@ public:
   ASTPtr copy() const override;
 
   RPN makeRPN() const override {
-    RPN res = children[0]->makeRPN();
-    RPNDataSum dataSum{
-        .indexRef = set->createdIndex.value,
+    auto childRpn = children[0]->makeRPN();
+    RPNDataSumBegin dataSumBegin{
+        .sourceIndexRef = set->sourceIndex.value,
+        .createIndex = set->createdIndex.value,
         .location = set->createdIndex.location,
+        .amountChildren = childRpn.nodes.size(),
     };
-    res.append(RPNNode(RPNTypeSum, RPNData{.dataSum = dataSum}));
+    RPNDataSumEnd dataSumEnd{.createIndex = dataSumBegin.createIndex};
+    RPN res = RPNNode(RPNTypeSumBegin, RPNData{.dataSumBegin = dataSumBegin});
+    res.append(childRpn);
+    res.append(RPNNode(RPNTypeSumEnd, RPNData{.dataSumEnd = dataSumEnd}));
     return res;
   }
 };

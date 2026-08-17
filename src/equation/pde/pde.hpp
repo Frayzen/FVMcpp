@@ -14,5 +14,5 @@ public:
   PDE(size_t unknownSize, Location location,
       std::function<ASTPtr(const Unknown &u, const ASTIndex &index)> generator)
       : index(location), unknown(unknownSize), ast(generator(unknown, index)) {}
-  void process();
+  std::vector<RPN> process();
 };

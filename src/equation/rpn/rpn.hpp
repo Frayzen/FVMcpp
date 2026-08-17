@@ -2,11 +2,19 @@
 
 #include "equation/rpn/rpn_node.hpp"
 #include <map>
+#include <memory>
 #include <vector>
+
+struct RPNTreeNode {
+  RPNNode *node;
+  std::vector<std::shared_ptr<RPNTreeNode>> children;
+};
 
 struct RPN {
   std::map<size_t, size_t> astToRpnIndex;
   std::vector<RPNNode> nodes;
+
+  std::vector<std::shared_ptr<RPNTreeNode>> buildTrees();
 
   RPN(RPNNode node) : nodes() { nodes.push_back(node); }
   RPN() : nodes() {}
@@ -14,4 +22,6 @@ struct RPN {
   void append(const RPN &other);
 };
 
-#include "equation/rpn/rpn_print.hpp"
+std::ostream &operator<<(std::ostream &os, RPN &rpn);
+
+void updateRPNIds(RPN &rpn);

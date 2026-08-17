@@ -19,13 +19,21 @@ public:
   RPN makeRPN() const override {
     RPN base;
     for (size_t i = 0; i < children.size(); i++) {
-      auto c = children[i];
-      base.append(c->makeRPN());
+      base.append(children[i]->makeRPN());
       if (i != 0)
         base.append(RPNNode(RPNTypePlus));
     }
     return base;
   }
+
+  RPN makeRPNAsRoot() const {
+    RPN base;
+    for (size_t i = 0; i < children.size(); i++) {
+      base.append(children[i]->makeRPN());
+      base.append(RPNNode(RPNTypeContribute));
+    }
+    return base;
+  };
 };
 
 class ASTMultiply : public AST {

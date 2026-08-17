@@ -1,5 +1,8 @@
 #include "pde.hpp"
+#include "equation/ast/ast.hpp"
 #include "equation/ast/ast_sum.hpp"
+#include "equation/rpn/rpn.hpp"
+#include "equation/rpn/rpn_node.hpp"
 #include <algorithm>
 #include <iostream>
 
@@ -47,7 +50,8 @@ ASTPtr reduce(iterator begin, iterator end, OpType opType) {
   return acc;
 }
 
-ASTPtr distributeSum(ASTSum &sum) {
+ASTPtr distributeFunction(ASTFunction &sum) {
+  assert(sum.getChildren().size() == 1);
   auto res = sum.getChildren()[0]->copy();
   auto emptySum = sum.copy();
   emptySum->getChildren().clear();
@@ -65,22 +69,83 @@ ASTPtr distributeSum(ASTSum &sum) {
   return sum.shared_from_this();
 }
 
-ASTPtr expandMultiplications(ASTPtr eq) {
+ASTPtr expandMulAndSum(ASTPtr eq) {
   return eq->transformDfsPostOrder([](AST &node) {
     assert(!node.checkType<ASTMatrix>());
-    // if (auto mul = node.checkType<ASTMultiply>()) {
-    //   auto children = mul->getChildren();
-    //   for (auto c : children)
-    //   {
+    if (auto mul = node.checkType<ASTMultiply>()) {
+      auto children = mul->getChildren();
 
-    //   }
-    // }
+      auto topPlus = std::make_shared<ASTPlus>();
+      auto &topChildren = topPlus->getChildren();
+      topChildren.push_back(std::make_shared<ASTMultiply>());
+      for (auto c : children) {
+        if (c->checkType<ASTPlus>()) {
+          std::vector<ASTPtr> res;
+          for (auto op : c->getChildren()) {
+            for (auto topC : topChildren) {
+              ASTPtr topCTimeOp = topC->copy();
+              topCTimeOp = topCTimeOp * op;
+              res.push_back(topCTimeOp);
+            }
+          }
+          topChildren = res;
+        } else {
+          for (ASTPtr &topC : topChildren)
+            topC = topC * c;
+        }
+      }
+      if (topChildren.size() == 1)
+        return topChildren[0];
+      return topPlus->shared_from_this();
+    }
+    if (auto sum = node.checkType<ASTSum>()) {
+      auto &child = sum->getChildren()[0];
+      if (child->checkType<ASTPlus>()) {
+        sum->getChildren().clear();
+        auto build = scalar(0);
+        for (auto c : child->getChildren()) {
+          auto sumTmp = sum->copy();
+          sumTmp->getChildren().push_back(c);
+          build->getChildren().push_back(sumTmp);
+        }
+        return build->shared_from_this();
+      }
+    }
+    if (node.checkType<ASTPlus>()) {
+      // std::cout << "PLUS \n" << node << std::endl;
+      sortChildren(node);
+      auto &children = node.getChildren();
+      auto res = reduce(children.begin(), children.end(), OpTypeAdd);
+      // std::cout << "RES \n" << *res << std::endl;
+      return res;
+    }
     return node.shared_from_this();
   });
 }
 
-void PDE::process() {
-  std::cout << "INPUT\n" << *ast << "\n";
+bool assertLinearInUnknowns(const ASTPtr &node) {
+  std::vector<bool> childHasUnknown;
+  childHasUnknown.reserve(node->getChildren().size());
+  for (auto &c : node->getChildren())
+    childHasUnknown.push_back(assertLinearInUnknowns(c));
+
+  bool hasUnknown = node->checkType<ASTUnknown>();
+  for (bool b : childHasUnknown)
+    hasUnknown = hasUnknown || b;
+
+  if (node->checkType<ASTMultiply>()) {
+    int unknownBranches = 0;
+    for (bool b : childHasUnknown)
+      unknownBranches += b ? 1 : 0;
+    assert(unknownBranches <= 1 &&
+           "Nonlinear term: two unknowns multiplied together");
+  }
+
+  return hasUnknown;
+}
+
+std::vector<RPN> PDE::process() {
+  // std::cout << "INPUT\n" << *ast << "\n";
   ast = ast->transformDfsPostOrder(
       [](AST &node) {
         if (node.checkType<ASTMultiply>()) {
@@ -99,25 +164,43 @@ void PDE::process() {
           // std::cout << "RES \n" << *res << std::endl;
           return res;
         }
-        if (auto sum = node.checkType<ASTSum>()) {
-          // std::cout << "DISTRIBUTE SUM \n" << node << std::endl;
-          auto res = distributeSum(*sum);
+        if (auto sum = node.checkType<ASTFunction>()) {
+          // std::cout << "DISTRIBUTE FUNCTION \n" << node << std::endl;
+          auto res = distributeFunction(*sum);
           // std::cout << "RES \n" << *res << std::endl;
           return res;
         }
         return node.shared_from_this();
       },
       false);
-  std::cout << "REDUCE\n" << *ast << "\n";
+  // std::cout << "REDUCE\n" << *ast << "\n";
+  if (auto scalar = ast->checkType<ASTScalar>())
+    ast = matrix({{scalar->scalar}});
+
   auto mat = ast->checkType<ASTMatrix>();
   assert(mat);
   assert(mat->height == unknown.size && mat->width == 1);
 
   auto equations = ast->getChildren();
+  std::vector<RPN> rpnList;
   for (auto &c : equations) {
-    std::cout << "CHECK\n" << *c << "\n";
-    auto res = expandMultiplications(c);
-    std::cout << "BINARIZE " << *res << std::endl;
-    std::cout << "TO RPN\n" << res->makeRPN() << "\n";
+    // std::cout << "CHECK\n" << *c << "\n";
+    auto res = expandMulAndSum(c);
+    // std::cout << "EXPAND MUL AND SUM\n" << *res << std::endl;
+    assertLinearInUnknowns(res);
+    RPN rpn;
+    if (auto plus = res->checkType<ASTPlus>())
+      rpn = plus->makeRPNAsRoot();
+    else {
+      rpn = res->makeRPN();
+      rpn.append(RPNNode(RPNTypeContribute));
+    }
+    // std::cout << "TO RPN\n" << rpn << "\n";
+
+    updateRPNIds(rpn);
+    // std::cout << "UPDATE RPN IDs \n" << rpn << "\n";
+
+    rpnList.push_back(rpn);
   }
+  return rpnList;
 };
