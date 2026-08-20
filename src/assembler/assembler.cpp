@@ -1,34 +1,26 @@
 #include "assembler.hpp"
+#include "assembler/assembler_context.hpp"
+#include "assembler/iterator_manager.hpp"
+#include "equation/location.hpp"
 #include "equation/rpn/rpn_node.hpp"
 #include "equation/rpn/rpn_stats.hpp"
-#include "mesh/mesh_items/item_id.hpp"
-
-using IdType = NodeId::base_type;
-
-struct AssemblerIterator {
-  IdType cur;
-  IdType *list;
-  uint8_t amount;
-};
-
-constexpr int combine(Location a, Location b) {
-  return (static_cast<int>(a) << 8) | static_cast<int>(b);
-}
+#include "matrix/linsys_mat.hpp"
 
 static void handleBuild(Topology &topo, Location from, Location to) {
-  assert(from != to);
   switch (combine(from, to)) {
   case combine(LocationCell, LocationFace):
     // std::cout << "Building CELL to FACE" << std::endl;
-    topo.getCellFaces(0);
+    break;
+  case combine(LocationCell, LocationCell):
+    // std::cout << "Building CELL to CELL" << std::endl;
+    topo.buildCellNeighbours();
     break;
   case combine(LocationCell, LocationNode):
     // std::cout << "Building CELL to NODE" << std::endl;
-    topo.getCellNodes(0);
+    topo.buildCellToNodes();
     break;
   case combine(LocationFace, LocationNode):
     // std::cout << "Building FACE to NODE" << std::endl;
-    topo.getUnorderedFaceNodes(0);
     break;
 
   default:
@@ -55,13 +47,89 @@ void Assembler::buildRequiredConnectivity(Mesh &m, size_t maxIndices) {
   }
 }
 
-void Assembler::assemble(Mesh &m) {
+size_t amountItem(Topology &topo, Location loc) {
+  switch (loc) {
+  case LocationNode:
+    return topo.numNodes();
+  case LocationFace:
+    return topo.numFaces();
+  case LocationCell:
+    return topo.numCells();
+  }
+  return 0;
+}
+
+size_t computeAmountCoeff(AssemblerContext &context) {
+  size_t amountReduced = 0;
+  const size_t MAX_ENCOUNTERED_INDICES = 16;
+  for (size_t rootId = 0; rootId < context.amountRootNodeItems; rootId++) {
+    std::cout << "===== TREATING  " << rootId << std::endl;
+    IteratorManager itManager(context, rootId, context.rootLocation);
+
+    Index encounteredIds[MAX_ENCOUNTERED_INDICES] = {};
+    Location encounteredLocs[MAX_ENCOUNTERED_INDICES] = {};
+    size_t amountEncountered = 0;
+
+    for (size_t cur = 0; cur < context.nodes.size(); cur++) {
+      auto node = context.nodes(cur);
+      if (node.type == RPNTypeSumBegin)
+        itManager.pushIterator(node);
+      if (node.type == RPNTypeSumEnd) {
+        if (itManager.loopOver(node))
+          cur -= node.data.dataSumEnd.amountChildren;
+      }
+      if (node.type == RPNTypeUnknown) {
+        auto curIndex = itManager.getIndex(node.data.id);
+        auto curLocation = itManager.getIndexLocation(node.data.id);
+        bool foundInEncountered = false;
+        for (size_t i = 0; i < amountEncountered; i++) {
+          if (encounteredIds[i] == curIndex &&
+              encounteredLocs[i] == curLocation)
+            foundInEncountered = true;
+        }
+        if (!foundInEncountered) {
+          encounteredIds[amountEncountered] = curIndex;
+          encounteredLocs[amountEncountered] = curLocation;
+          amountEncountered++;
+          std::cout << "ADDING " << curIndex << std::endl;
+        }
+      }
+    }
+    amountReduced += amountEncountered;
+  }
+  return amountReduced;
+}
+
+void Assembler::assemble(Mesh &mesh) {
+  size_t amountRootIndexItem = amountItem(mesh.topology, rootLocation);
+
   RPNStats stats = RPNStats::init();
   for (RPN rpn : rpns) {
     RPNStats cur = computeRPNStats(rpn);
+    std::cout << rpn << std::endl;
     stats.merge(cur);
   }
-  buildRequiredConnectivity(m, stats.maxSimultaneousIndices);
+  std::cout << stats << std::endl;
 
-  // std::cout << stats << std::endl;
+  AssemblerContext context = {
+      .mesh = mesh,
+      .amountRootNodeItems = amountRootIndexItem,
+      .rootLocation = rootLocation,
+      .nodes = linearize(rpns),
+      .iterators = Kokkos::View<AssemblerIterator **>(
+          amountRootIndexItem, stats.maxSimultaneousIndices),
+  };
+
+  buildRequiredConnectivity(mesh, stats.maxSimultaneousIndices);
+
+  size_t amountCoeffInSystem = computeAmountCoeff(context);
+  std::cout << "FOUND " << amountCoeffInSystem << " COEFFS " << std::endl;
+
+  Kokkos::View<double **> stackView(amountRootIndexItem, stats.maxDepth);
+
+  // LinearSystemMatrix mat();
+
+  for (size_t rootId = 0; rootId < amountRootIndexItem; rootId++) {
+    auto stack = Kokkos::subview(stackView, rootId, Kokkos::ALL);
+  }
 }

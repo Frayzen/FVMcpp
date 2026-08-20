@@ -1,6 +1,7 @@
 #pragma once
 
 #include "equation/rpn/rpn_node.hpp"
+#include "kmock/view.hpp"
 #include <map>
 #include <memory>
 #include <vector>
@@ -25,3 +26,5 @@ struct RPN {
 std::ostream &operator<<(std::ostream &os, RPN &rpn);
 
 void updateRPNIds(RPN &rpn);
+
+Kokkos::View<RPNNode *> linearize(std::vector<RPN> rpns);

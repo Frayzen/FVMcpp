@@ -12,29 +12,10 @@ int main() {
   std::cout << "   FVM Parallel Expression Solver Test Execution   \n";
   std::cout << "==================================================\n\n";
 
-  Mesh mesh = createCartesianGrid({0, 0}, {1, 1}, {15, 15});
+  Mesh mesh = createCartesianGrid({0, 0}, {1, 1}, {3, 3});
 
-  PDE pde(2, LocationCell, [&](const Unknown &u, const ASTIndex &j) {
-    auto m = matrix({{0, 1}, {-1, 0}});
-    (void)u;
-    (void)j;
-    auto I = matrix({{1, 0}, {0, 1}});
-    // auto res = matrix({{1}, {2}});
-    auto res =
-        0.5 * (I * 2) * u(j) + 3 * matrix({{1}, {1}}) +
-        sumFaces(j,
-                 [&](const ASTIndex &l) {
-                   return sumNodes(l, [&](const ASTIndex &r) {
-                     return m * (u(r) + 0.5 * u(j));
-                   });
-                 }) +
-        sumFaces(j, [&](const ASTIndex &l) {
-          return sumNodes(l, [&](const ASTIndex &r) { return m * u(r); });
-        }) * sumFaces(j, [&](const ASTIndex &) {
-          return sin(scalar(9) + cos(scalar(3)));
-        });
-    ;
-    return res;
+  PDE pde(1, LocationCell, [&](const Unknown &u, const ASTIndex &j) {
+    return u(j) + 3 - sumCells(j, [&](const ASTIndex &k) { return -1 * u(k); });
   });
 
   // auto rpns = pde.process();

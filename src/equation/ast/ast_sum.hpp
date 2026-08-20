@@ -52,9 +52,11 @@ public:
         .sourceIndexRef = set->sourceIndex.value,
         .createIndex = set->createdIndex.value,
         .location = set->createdIndex.location,
-        .amountChildren = childRpn.nodes.size(),
     };
-    RPNDataSumEnd dataSumEnd{.createIndex = dataSumBegin.createIndex};
+    RPNDataSumEnd dataSumEnd{
+        .createIndex = dataSumBegin.createIndex,
+        .amountChildren = childRpn.nodes.size() + 1,
+    };
     RPN res = RPNNode(RPNTypeSumBegin, RPNData{.dataSumBegin = dataSumBegin});
     res.append(childRpn);
     res.append(RPNNode(RPNTypeSumEnd, RPNData{.dataSumEnd = dataSumEnd}));

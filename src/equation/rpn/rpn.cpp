@@ -1,5 +1,6 @@
 #include "rpn.hpp"
 #include "equation/rpn/rpn.hpp"
+#include "equation/rpn/rpn_node.hpp"
 #include <iostream>
 #include <sstream>
 #include <stack>
@@ -25,10 +26,11 @@ static std::string toString(const RPNNode &node) {
     oss << "Sum Begin (create: " << (size_t)node.data.dataSumBegin.createIndex
         << " | loc: " << node.data.dataSumBegin.location
         << " | source: " << (size_t)node.data.dataSumBegin.sourceIndexRef
-        << " | amountChildren " << node.data.dataSumBegin.amountChildren << ")";
+        << ")";
     break;
   case RPNTypeSumEnd:
     oss << "Sum End (create: " << (size_t)node.data.dataSumEnd.createIndex
+        << " | amountChildren " << (size_t)node.data.dataSumEnd.amountChildren
         << ")";
     break;
   case RPNTypeUnknown:
@@ -43,6 +45,10 @@ static std::string toString(const RPNNode &node) {
     break;
   case RPNTypeContribute:
     oss << "Contribute";
+    break;
+  case RPNTypeInvalid:
+  case RpnTypeNewRow:
+    assert(false && "Those RPN should not appear");
     break;
   }
   return oss.str();
@@ -135,4 +141,21 @@ void updateRPNIds(RPN &rpn) {
     std::map<uint8_t, uint8_t> oldToNewId;
     updateRPNTreeIds(*tree, oldToNewId);
   }
+}
+
+Kokkos::View<RPNNode *> linearize(std::vector<RPN> rpns) {
+  size_t amount = 0;
+  for (auto rpn : rpns)
+    amount += rpn.nodes.size();
+  amount += rpns.size();
+  Kokkos::View<RPNNode *> res(amount);
+  size_t i = 0;
+  for (auto rpn : rpns) {
+    for (auto node : rpn.nodes) {
+      res(i++) = node;
+    }
+    res(i++) = RPNNode(RpnTypeNewRow);
+  }
+  assert(i == amount);
+  return res;
 }

@@ -14,13 +14,15 @@ private:
 
   std::shared_ptr<FaceValue<BoundFaceId>> face_to_bound_face;
   std::shared_ptr<BoundFaceValue<FaceId>> bound_face_to_face;
-  void _buildBoundFaceIds();
 
 public:
+  // NECESSARY BUILD
   CellVector<FaceId> cell_to_faces;
   FaceVector<NodeId> face_to_nodes;
 
-  std::shared_ptr<CellVector<NodeId>> cell_to_nodes;
+  // OPTIONAL BUILD
+  CellVector<NodeId> cell_to_nodes;
+  CellVector<CellId> cell_neighbours;
 
   const int nbNodes;
 
@@ -46,12 +48,17 @@ public:
     }
   }
 
+  void buildCellToNodes();
+  void buildCellNeighbours();
+  void buildBoundFaceIds();
+
   ItemValues<FaceId> getCellFaces(CellId cellId);
   OrderedItemValues<NodeId> getFaceNodes(CellId cellId, FaceId faceId);
   ItemValues<NodeId> getUnorderedFaceNodes(FaceId faceId) const;
   ItemValues<ItemIdT<ItemId::node>> getCellNodes(CellId cellId);
   ItemValues<CellId> getFaceCells(FaceId faceId) const;
-  CellId getCellNeighbour(CellId cellId, size_t i);
+  ItemValues<CellId> getCellNeighbour(CellId cellId);
+  size_t amountCellNeighbour(CellId cellId);
 
   bool isBoundaryFace(FaceId faceId) const;
   const FaceValue<BoundFaceId> &getFaceToBoundFace();

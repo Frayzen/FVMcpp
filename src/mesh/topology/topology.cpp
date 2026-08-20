@@ -1,6 +1,7 @@
 #include "topology.hpp"
 #include "mesh/mesh_items/item_id.hpp"
 #include "mesh/mesh_items/per_item_vector_builder.hpp"
+
 ItemValues<FaceId> Topology::getCellFaces(CellId cellId) {
   return cell_to_faces[cellId];
 }
@@ -13,11 +14,8 @@ ItemValues<NodeId> Topology::getUnorderedFaceNodes(FaceId faceId) const {
   return face_to_nodes[faceId];
 }
 
-ItemValues<ItemIdT<ItemId::node>> Topology::getCellNodes(CellId cellId) {
-  if (cell_to_nodes)
-    return (*cell_to_nodes)[cellId];
+void Topology::buildCellToNodes() {
   auto ctn_builder = CellVectorBuilder<NodeId>();
-
   for (CellId cellId = 0; cellId < numCells(); cellId++) {
     std::vector<NodeId> nodes;
     auto cellFaces = getCellFaces(cellId);
@@ -30,9 +28,13 @@ ItemValues<ItemIdT<ItemId::node>> Topology::getCellNodes(CellId cellId) {
     }
     ctn_builder.appendRow(nodes);
   }
+  cell_to_nodes = CellVector<NodeId>(ctn_builder.build());
+}
 
-  cell_to_nodes = std::make_shared<CellVector<NodeId>>(ctn_builder.build());
-  return (*cell_to_nodes)[cellId];
+ItemValues<NodeId> Topology::getCellNodes(CellId cellId) {
+  if (cell_to_nodes.size() != 0) // TODO: fix cause that should be on GPU
+    buildCellToNodes();
+  return cell_to_nodes[cellId];
 }
 
 ItemValues<CellId> Topology::getFaceCells(FaceId faceId) const {
@@ -41,14 +43,30 @@ ItemValues<CellId> Topology::getFaceCells(FaceId faceId) const {
   return res;
 }
 
-CellId Topology::getCellNeighbour(CellId cellId, size_t i) {
-  auto cells = getFaceCells(getCellFaces(cellId)[i]);
-  if (cells[0] == cellId)
-    return cells[1];
-  return cells[0];
+void Topology::buildCellNeighbours() {
+  auto ctn_builder = CellVectorBuilder<CellId>();
+  for (CellId cellId = 0; cellId < numCells(); cellId++) {
+    std::vector<CellId> neighbours;
+    auto cellFaces = getCellFaces(cellId);
+    for (auto face : cellFaces) {
+      auto cells = getFaceCells(face);
+      if (cells[0] == cellId && cells[1] != EmptyItem)
+        neighbours.push_back(cells[1]);
+      if (cells[1] == cellId)
+        neighbours.push_back(cells[0]);
+    }
+    ctn_builder.appendRow(neighbours);
+  }
+  cell_neighbours = CellVector<CellId>(ctn_builder.build());
 }
 
-void Topology::_buildBoundFaceIds() {
+ItemValues<CellId> Topology::getCellNeighbour(CellId cellId) {
+  if (cell_neighbours.size() != 0) // TODO: fix cause that should be on GPU
+    buildCellNeighbours();
+  return cell_neighbours[cellId];
+}
+
+void Topology::buildBoundFaceIds() {
   if (face_to_bound_face && bound_face_to_face)
     return;
   size_t nbBoundary = 0;
@@ -70,11 +88,11 @@ void Topology::_buildBoundFaceIds() {
 };
 
 const FaceValue<BoundFaceId> &Topology::getFaceToBoundFace() {
-  _buildBoundFaceIds();
+  buildBoundFaceIds();
   return *face_to_bound_face;
 }
 const BoundFaceValue<FaceId> &Topology::getBoundFaceToFace() {
-  _buildBoundFaceIds();
+  buildBoundFaceIds();
   return *bound_face_to_face;
 }
 
@@ -83,7 +101,7 @@ bool Topology::isBoundaryFace(FaceId f) const {
 }
 
 size_t Topology::numBoundaryFaces() {
-  _buildBoundFaceIds();
+  buildBoundFaceIds();
   return bound_face_to_face->size();
 }
 

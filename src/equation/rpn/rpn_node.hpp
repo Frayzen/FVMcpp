@@ -4,6 +4,8 @@
 #include <cassert>
 #include <cstdint>
 enum RPNType {
+  RPNTypeInvalid,
+  RpnTypeNewRow,
   RPNTypeScalar,
   RPNTypeMul,
   RPNTypeContribute,
@@ -28,8 +30,11 @@ inline int arity(RPNType type) {
   case RPNTypeScalar:
   case RPNTypeSumBegin:
     return 0;
+  case RPNTypeInvalid:
+  case RpnTypeNewRow:
+    assert(false && "Unhandle RPN");
+    break;
   }
-  assert(false && "Unhandle RPN");
   return -1;
 }
 
@@ -40,13 +45,13 @@ struct RPNDataUnknown {
 
 struct RPNDataSumEnd {
   uint8_t createIndex;
+  size_t amountChildren;
 };
 
 struct RPNDataSumBegin {
   uint8_t sourceIndexRef;
   uint8_t createIndex;
   Location location;
-  size_t amountChildren;
 };
 union RPNData {
   double scalar;
@@ -61,7 +66,7 @@ struct RPNNode {
   RPNData data;
   RPNType type;
 
-  RPNNode() = delete;
+  RPNNode() : type(RPNTypeInvalid) {};
   RPNNode(RPNType type, RPNData data) : data(data), type(type) {}
   RPNNode(RPNType type) : data(), type(type) {}
 };

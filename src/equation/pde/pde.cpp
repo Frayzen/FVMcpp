@@ -123,13 +123,18 @@ ASTPtr expandMulAndSum(ASTPtr eq) {
   });
 }
 
-bool assertLinearInUnknowns(const ASTPtr &node) {
+static bool assertLinearInUnknowns(const ASTPtr &node, Location rootLocation) {
   std::vector<bool> childHasUnknown;
   childHasUnknown.reserve(node->getChildren().size());
   for (auto &c : node->getChildren())
-    childHasUnknown.push_back(assertLinearInUnknowns(c));
+    childHasUnknown.push_back(assertLinearInUnknowns(c, rootLocation));
 
-  bool hasUnknown = node->checkType<ASTUnknown>();
+  bool hasUnknown = false;
+  if (auto unknown = node->checkType<ASTUnknown>()) {
+    hasUnknown = true;
+    assert(unknown->index.location == rootLocation &&
+           "Unsupported unknown not on root location");
+  }
   for (bool b : childHasUnknown)
     hasUnknown = hasUnknown || b;
 
@@ -187,7 +192,7 @@ std::vector<RPN> PDE::process() {
     // std::cout << "CHECK\n" << *c << "\n";
     auto res = expandMulAndSum(c);
     // std::cout << "EXPAND MUL AND SUM\n" << *res << std::endl;
-    assertLinearInUnknowns(res);
+    assertLinearInUnknowns(res, index.location);
     RPN rpn;
     if (auto plus = res->checkType<ASTPlus>())
       rpn = plus->makeRPNAsRoot();

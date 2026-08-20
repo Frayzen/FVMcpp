@@ -6,6 +6,7 @@ RPNStats computeTreeNodeStat(RPNTreeNode &cur) {
     auto cStats = computeTreeNodeStat(*c);
     stats.merge(cStats);
   }
+  stats.maxDepth++;
   switch (cur.node->type) {
   case RPNTypeSumEnd:
     stats.maxSimultaneousIndices++;

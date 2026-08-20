@@ -11,24 +11,20 @@ using Triplet = Eigen::Triplet<double>;
 
 CellArray<double> solve(const LinearSystemMatrix &sys) {
 
-  auto coeffs = sys.getCoeffs();
-  auto knowns = sys.getKnowns();
-  auto rows = sys.getRows();
-  auto cols = sys.getCols();
-  auto nbUnknowns_ = knowns.size();
+  auto nbUnknowns_ = sys.knowns.size();
 
   std::vector<Triplet> triplets;
-  triplets.reserve(coeffs.size());
+  triplets.reserve(sys.coeffs.size());
 
-  for (size_t i = 0; i < coeffs.size(); ++i)
-    triplets.emplace_back(rows[i], cols[i], coeffs[i]);
+  for (size_t i = 0; i < sys.coeffs.size(); ++i)
+    triplets.emplace_back(sys.rows(i), sys.cols(i), sys.coeffs(i));
 
   SparseMatrix A(nbUnknowns_, nbUnknowns_);
   A.setFromTriplets(triplets.begin(), triplets.end());
 
   Eigen::VectorXd b(nbUnknowns_);
   for (size_t i = 0; i < nbUnknowns_; ++i)
-    b(i) = knowns[i];
+    b(i) = sys.knowns(i);
 
   Eigen::SparseQR<Eigen::SparseMatrix<double>, Eigen::COLAMDOrdering<int>>
       solver;
