@@ -149,8 +149,7 @@ static bool assertLinearInUnknowns(const ASTPtr &node, Location rootLocation) {
   return hasUnknown;
 }
 
-std::vector<RPN> PDE::process() {
-  // std::cout << "INPUT\n" << *ast << "\n";
+void PDE::astOfVectorToVectorOfAst() {
   ast = ast->transformDfsPostOrder(
       [](AST &node) {
         if (node.checkType<ASTMultiply>()) {
@@ -178,34 +177,47 @@ std::vector<RPN> PDE::process() {
         return node.shared_from_this();
       },
       false);
-  // std::cout << "REDUCE\n" << *ast << "\n";
   if (auto scalar = ast->checkType<ASTScalar>())
     ast = matrix({{scalar->scalar}});
+}
 
+RPN PDE::equationToRPN(ASTPtr &equation) {
+  // std::cout << "CHECK\n" << *c << "\n";
+  ASTPtr res = expandMulAndSum(equation);
+  // std::cout << "EXPAND MUL AND SUM\n" << *res << std::endl;
+  assertLinearInUnknowns(res, index.location);
+  RPN rpn;
+  if (ASTPlus *plus = res->checkType<ASTPlus>())
+    rpn = plus->makeRPNAsRoot();
+  else {
+    rpn = res->makeRPN();
+    rpn.append(RPNNode(RPNTypeContribute));
+  }
+  // std::cout << "TO RPN\n" << rpn << "\n";
+
+  updateRPNIds(rpn);
+  // std::cout << "UPDATE RPN IDs \n" << rpn << "\n";
+  return rpn;
+}
+
+std::vector<RPN> PDE::process() {
+  // std::cout << "INPUT\n" << *ast << "\n";
+
+  /*
+   * This turn (1,2) * (u, v) to (u, 2 * v)
+   * It also put all the sums inside of the final vector.
+   * After this call, only one single matrix should exist in the AST (at the
+   * root).
+   */
+  astOfVectorToVectorOfAst();
   auto mat = ast->checkType<ASTMatrix>();
   assert(mat);
   assert(mat->height == unknown.size && mat->width == 1);
 
-  auto equations = ast->getChildren();
+  // We have one equation per unknown row
+  std::vector<ASTPtr> equations = ast->getChildren();
   std::vector<RPN> rpnList;
-  for (auto &c : equations) {
-    // std::cout << "CHECK\n" << *c << "\n";
-    auto res = expandMulAndSum(c);
-    // std::cout << "EXPAND MUL AND SUM\n" << *res << std::endl;
-    assertLinearInUnknowns(res, index.location);
-    RPN rpn;
-    if (auto plus = res->checkType<ASTPlus>())
-      rpn = plus->makeRPNAsRoot();
-    else {
-      rpn = res->makeRPN();
-      rpn.append(RPNNode(RPNTypeContribute));
-    }
-    // std::cout << "TO RPN\n" << rpn << "\n";
-
-    updateRPNIds(rpn);
-    // std::cout << "UPDATE RPN IDs \n" << rpn << "\n";
-
-    rpnList.push_back(rpn);
-  }
+  for (ASTPtr &equation : equations)
+    rpnList.push_back(equationToRPN(equation));
   return rpnList;
 };

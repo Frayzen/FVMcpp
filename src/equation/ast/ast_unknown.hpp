@@ -7,24 +7,24 @@
 class ASTUnknown : public ASTAtomic {
 public:
   const ASTIndex index;
-  const uint16_t unknownId;
+  const uint16_t unknownRowId;
 
   std::ostream &print(std::ostream &os) const override {
     return os << "ASTUnknown (index: " << index
-              << " | unknownId: " << (size_t)unknownId << ")";
+              << " | unknownId: " << (size_t)unknownRowId << ")";
   }
 
   ASTUnknown(const ASTIndex &index, size_t unknownId)
-      : index(index), unknownId(unknownId) {};
+      : index(index), unknownRowId(unknownId) {};
 
   ASTPtr copy() const override {
-    return std::make_shared<ASTUnknown>(index, unknownId);
+    return std::make_shared<ASTUnknown>(index, unknownRowId);
   }
 
   RPN makeRPN() const override {
     RPNDataUnknown data{
         .indexRef = index.value,
-        .unknownId = unknownId,
+        .unknownRow = unknownRowId,
     };
     return RPNNode(RPNTypeUnknown, RPNData{.dataUnknown = data});
   }
@@ -39,9 +39,8 @@ public:
   const size_t size;
   auto operator()(const ASTIndex &index) const {
     auto res = std::make_shared<ASTMatrix>(1, size);
-    auto &children = res->getChildren();
     for (size_t i = 0; i < size; i++)
-      children.push_back(std::make_shared<ASTUnknown>(index, i));
+      res->getChildren().push_back(std::make_shared<ASTUnknown>(index, i));
     return res;
   }
 

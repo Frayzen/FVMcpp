@@ -15,9 +15,11 @@ enum class ItemId {
   boundary_cell = 7,
 };
 
+using ItemIdBaseType = uint32_t;
+
 template <ItemId item_type> class ItemIdT {
 public:
-  using base_type = uint32_t;
+  using base_type = ItemIdBaseType;
 
 private:
   base_type m_id;

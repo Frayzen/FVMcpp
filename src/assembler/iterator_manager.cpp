@@ -1,22 +1,22 @@
 #include "iterator_manager.hpp"
 #include "kmock/view.hpp"
 
-static Kokkos::pair<Index *, size_t> getList(Topology &topo,
-                                             Index referenceIndex,
-                                             Location referenceLocation,
-                                             Location location) {
+static Kokkos::pair<IndexValue *, size_t> getList(Topology &topo,
+                                                  IndexValue referenceIndex,
+                                                  Location referenceLocation,
+                                                  Location location) {
   switch (combine(referenceLocation, location)) {
   case combine(LocationCell, LocationNode): {
     auto nodes = topo.getCellNodes(referenceIndex);
-    return {(Index *)nodes.view.data(), nodes.size};
+    return {(IndexValue *)nodes.view.data(), nodes.size};
   }
   case combine(LocationCell, LocationFace): {
     auto faces = topo.getCellFaces(referenceIndex);
-    return {(Index *)faces.view.data(), faces.size};
+    return {(IndexValue *)faces.view.data(), faces.size};
   }
   case combine(LocationCell, LocationCell): {
     auto neighbours = topo.getCellNeighbour(referenceIndex);
-    return {(Index *)neighbours.view.data(), neighbours.size};
+    return {(IndexValue *)neighbours.view.data(), neighbours.size};
   }
   default:
     std::cerr << "Combination " << referenceLocation << " x " << location
@@ -27,7 +27,7 @@ static Kokkos::pair<Index *, size_t> getList(Topology &topo,
   return {nullptr, 0};
 }
 
-void IteratorManager::pushIterator(RPNNode &node) {
+void IteratorManager::beginSum(RPNNode &node) {
   assert(node.type == RPNTypeSumBegin);
   RPNDataSumBegin &data = node.data.dataSumBegin;
   AssemblerIterator &createIterator = iterators(data.createIndex);
@@ -41,17 +41,17 @@ void IteratorManager::pushIterator(RPNNode &node) {
   createIterator.currentValue = res.first[0];
 }
 
-bool IteratorManager::loopOver(RPNNode &node) {
+EndSumBehavior IteratorManager::endSum(RPNNode &node) {
   assert(node.type == RPNTypeSumEnd);
   auto &it = iterators(node.data.dataSumEnd.createIndex);
   it.currentValuePosition++;
   if (it.currentValuePosition == it.amountValues)
-    return false;
+    return ExitLoop;
   it.currentValue = it.list[it.currentValuePosition];
-  return true;
+  return RestartLoop;
 }
 
-Index IteratorManager::getIndex(size_t indexId) {
+IndexValue IteratorManager::getIndex(size_t indexId) {
   return iterators(indexId).currentValue;
 }
 

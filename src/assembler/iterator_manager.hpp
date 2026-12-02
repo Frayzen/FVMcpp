@@ -3,12 +3,18 @@
 #include "assembler/assembler_context.hpp"
 #include "equation/rpn/rpn_node.hpp"
 #include "mesh/topology/topology.hpp"
+
+enum EndSumBehavior {
+  RestartLoop,
+  ExitLoop,
+};
+
 class IteratorManager {
   Topology &topo;
   Kokkos::View<AssemblerIterator *> iterators;
 
 public:
-  IteratorManager(AssemblerContext &context, Index currentId,
+  IteratorManager(AssemblerContext &context, IndexValue currentId,
                   Location rootLocation)
       : topo(context.mesh.topology),
         iterators(Kokkos::subview(context.iterators, currentId, Kokkos::ALL)) {
@@ -20,9 +26,9 @@ public:
     rootIterator.location = rootLocation;
   }
 
-  Index getIndex(size_t indexId);
+  IndexValue getIndex(size_t indexId);
   Location getIndexLocation(size_t indexId);
   size_t getAmountValuesIndex(size_t indexId);
-  void pushIterator(RPNNode &node);
-  bool loopOver(RPNNode &node);
+  void beginSum(RPNNode &node);
+  EndSumBehavior endSum(RPNNode &node);
 };

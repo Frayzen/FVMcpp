@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <iomanip>
 #include <ostream>
-#include <vector>
 
 class LinearSystemMatrix {
 public:
@@ -12,12 +11,9 @@ public:
   Kokkos::View<uint32_t *> rows;
   Kokkos::View<uint32_t *> cols;
 
-  const size_t amountUnknownPerCell;
-
-  LinearSystemMatrix(size_t nbCoeffInMat, size_t nbKnowns,
-                     size_t amountUnknownPerCell)
-      : knowns(nbKnowns), coeffs(nbCoeffInMat), rows(nbCoeffInMat),
-        cols(nbCoeffInMat), amountUnknownPerCell(amountUnknownPerCell) {};
+  LinearSystemMatrix(size_t nbCoeffInMat, size_t nbUnknowns)
+      : knowns(nbUnknowns), coeffs(nbCoeffInMat), rows(nbCoeffInMat),
+        cols(nbCoeffInMat) {};
 
   void setUnknown(size_t id, double value, uint32_t row, uint32_t col) {
     assert(id < coeffs.size());

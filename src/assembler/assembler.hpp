@@ -8,7 +8,8 @@ class Assembler {
 private:
   std::vector<RPN> rpns;
   Location rootLocation;
-  void buildRequiredConnectivity(Mesh &m, size_t maxIndices);
+  void precomputeRequiredMeshConnectivity(Mesh &m, size_t maxIndices);
+  void assembleSystem(Mesh &m);
 
 public:
   Assembler(PDE &pde) : rpns(pde.process()), rootLocation(pde.index.location) {}

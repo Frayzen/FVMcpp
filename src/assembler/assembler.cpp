@@ -5,6 +5,8 @@
 #include "equation/rpn/rpn_node.hpp"
 #include "equation/rpn/rpn_stats.hpp"
 #include "matrix/linsys_mat.hpp"
+#include <map>
+#include <set>
 
 static void handleBuild(Topology &topo, Location from, Location to) {
   switch (combine(from, to)) {
@@ -31,7 +33,7 @@ static void handleBuild(Topology &topo, Location from, Location to) {
   }
 }
 
-void Assembler::buildRequiredConnectivity(Mesh &m, size_t maxIndices) {
+void Assembler::precomputeRequiredMeshConnectivity(Mesh &m, size_t maxIndices) {
   auto &topo = m.topology;
   std::vector<Location> indices(maxIndices);
   indices[0] = rootLocation;
@@ -63,24 +65,25 @@ size_t computeAmountCoeff(AssemblerContext &context) {
   size_t amountReduced = 0;
   const size_t MAX_ENCOUNTERED_INDICES = 16;
   for (size_t rootId = 0; rootId < context.amountRootNodeItems; rootId++) {
-    std::cout << "===== TREATING  " << rootId << std::endl;
     IteratorManager itManager(context, rootId, context.rootLocation);
 
-    Index encounteredIds[MAX_ENCOUNTERED_INDICES] = {};
+    IndexValue encounteredIds[MAX_ENCOUNTERED_INDICES] = {};
     Location encounteredLocs[MAX_ENCOUNTERED_INDICES] = {};
     size_t amountEncountered = 0;
 
-    for (size_t cur = 0; cur < context.nodes.size(); cur++) {
-      auto node = context.nodes(cur);
+    for (size_t instructionPointer = 0;
+         instructionPointer < context.rpnNodes.size(); instructionPointer++) {
+      auto node = context.rpnNodes(instructionPointer);
       if (node.type == RPNTypeSumBegin)
-        itManager.pushIterator(node);
+        itManager.beginSum(node);
       if (node.type == RPNTypeSumEnd) {
-        if (itManager.loopOver(node))
-          cur -= node.data.dataSumEnd.amountChildren;
+        if (itManager.endSum(node) == RestartLoop)
+          instructionPointer -= node.data.dataSumEnd.amountChildren;
       }
       if (node.type == RPNTypeUnknown) {
-        auto curIndex = itManager.getIndex(node.data.id);
-        auto curLocation = itManager.getIndexLocation(node.data.id);
+        auto curIndex = itManager.getIndex(node.data.dataUnknown.indexRef);
+        auto curLocation =
+            itManager.getIndexLocation(node.data.dataUnknown.indexRef);
         bool foundInEncountered = false;
         for (size_t i = 0; i < amountEncountered; i++) {
           if (encounteredIds[i] == curIndex &&
@@ -91,7 +94,6 @@ size_t computeAmountCoeff(AssemblerContext &context) {
           encounteredIds[amountEncountered] = curIndex;
           encounteredLocs[amountEncountered] = curLocation;
           amountEncountered++;
-          std::cout << "ADDING " << curIndex << std::endl;
         }
       }
     }
@@ -115,19 +117,33 @@ void Assembler::assemble(Mesh &mesh) {
       .mesh = mesh,
       .amountRootNodeItems = amountRootIndexItem,
       .rootLocation = rootLocation,
-      .nodes = linearize(rpns),
+      .rpnNodes = linearize(rpns),
       .iterators = Kokkos::View<AssemblerIterator **>(
           amountRootIndexItem, stats.maxSimultaneousIndices),
   };
 
-  buildRequiredConnectivity(mesh, stats.maxSimultaneousIndices);
+  precomputeRequiredMeshConnectivity(mesh, stats.maxSimultaneousIndices);
 
   size_t amountCoeffInSystem = computeAmountCoeff(context);
   std::cout << "FOUND " << amountCoeffInSystem << " COEFFS " << std::endl;
 
   Kokkos::View<double **> stackView(amountRootIndexItem, stats.maxDepth);
 
-  // LinearSystemMatrix mat();
+  // size_t nbKnowns = amountRootIndexItem;
+  // std::map<IndexRef, Location> indexToLocation;
+  // for (RPN &rpn : rpns) {
+  //   for (RPNNode &node : rpn.nodes) {
+  //     if (node.type == RPNTypeUnknown) {
+  //       RPNDataUnknown &data = node.data.dataUnknown;
+  //       if (indexToLocation.contains(data.indexRef))
+  //         continue;
+  //       indexToLocation.insert(data.indexRef) data.indexRef;
+  //       Location lcoation nbKnowns += amountItem(mesh.topology, location);
+  //     }
+  //   }
+  // }
+
+  // LinearSystemMatrix mat(amountCoeffInSystem, nbKnowns);
 
   for (size_t rootId = 0; rootId < amountRootIndexItem; rootId++) {
     auto stack = Kokkos::subview(stackView, rootId, Kokkos::ALL);

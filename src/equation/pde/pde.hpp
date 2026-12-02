@@ -6,6 +6,10 @@
 #include <functional>
 
 class PDE {
+private:
+  void astOfVectorToVectorOfAst();
+  RPN equationToRPN(ASTPtr &equation);
+
 public:
   ASTIndex index;
   Unknown unknown;

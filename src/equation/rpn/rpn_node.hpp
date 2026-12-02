@@ -1,8 +1,10 @@
 #pragma once
 
+#include "assembler/index.hpp"
 #include "equation/location.hpp"
 #include <cassert>
 #include <cstdint>
+
 enum RPNType {
   RPNTypeInvalid,
   RpnTypeNewRow,
@@ -39,18 +41,18 @@ inline int arity(RPNType type) {
 }
 
 struct RPNDataUnknown {
-  size_t indexRef;
-  size_t unknownId;
+  IndexRef indexRef;
+  size_t unknownRow;
 };
 
 struct RPNDataSumEnd {
-  uint8_t createIndex;
+  IndexRef createIndex;
   size_t amountChildren;
 };
 
 struct RPNDataSumBegin {
-  uint8_t sourceIndexRef;
-  uint8_t createIndex;
+  IndexRef sourceIndexRef;
+  IndexRef createIndex;
   Location location;
 };
 union RPNData {

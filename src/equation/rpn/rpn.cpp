@@ -2,6 +2,7 @@
 #include "equation/rpn/rpn.hpp"
 #include "equation/rpn/rpn_node.hpp"
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <stack>
 
@@ -35,7 +36,7 @@ static std::string toString(const RPNNode &node) {
     break;
   case RPNTypeUnknown:
     oss << "Unknown (index: " << (size_t)node.data.dataUnknown.indexRef
-        << " | id: " << node.data.dataUnknown.unknownId << ")";
+        << " | id: " << node.data.dataUnknown.unknownRow << ")";
     break;
   case RpnTypeSin:
     oss << "Sin";

@@ -2,7 +2,6 @@
 
 #include "equation/rpn/rpn_node.hpp"
 #include "kmock/view.hpp"
-#include <map>
 #include <memory>
 #include <vector>
 
@@ -12,7 +11,6 @@ struct RPNTreeNode {
 };
 
 struct RPN {
-  std::map<size_t, size_t> astToRpnIndex;
   std::vector<RPNNode> nodes;
 
   std::vector<std::shared_ptr<RPNTreeNode>> buildTrees();

@@ -4,6 +4,7 @@
 #include "assembler/assembler.hpp"
 #include "equation/ast/ast.hpp"
 #include "equation/ast/ast_sum.hpp"
+#include "equation/ast/ast_values.hpp"
 #include "equation/pde/pde.hpp"
 #include "mesh/mesh.hpp"
 
@@ -14,7 +15,12 @@ int main() {
 
   Mesh mesh = createCartesianGrid({0, 0}, {1, 1}, {3, 3});
 
-  PDE pde(1, LocationCell, [&](const Unknown &u, const ASTIndex &j) {
+  // PDE pde(1, LocationCell, [&](const Unknown &u, const ASTIndex &j) {
+  //   return u(j) + 3 - sumCells(j, [&](const ASTIndex &k) { return -1 * u(k);
+  //   });
+  // });
+
+  PDE pde(3, LocationCell, [&](const Unknown &u, const ASTIndex &j) {
     return u(j) + 3 - sumCells(j, [&](const ASTIndex &k) { return -1 * u(k); });
   });
 
