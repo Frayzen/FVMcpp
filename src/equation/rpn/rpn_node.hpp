@@ -18,6 +18,45 @@ enum RPNType {
   RpnTypeSin,
   RpnTypeCos,
 };
+
+inline std::ostream &operator<<(std::ostream &os, RPNType type) {
+  switch (type) {
+  case RpnTypeNewRow:
+    os << "RpnTypeNewRow";
+    break;
+  case RPNTypeScalar:
+    os << "RPNTypeScalar";
+    break;
+  case RPNTypeContribute:
+    os << "RPNTypeContribute";
+    break;
+  case RPNTypePlus:
+    os << "RPNTypePlus";
+    break;
+  case RPNTypeMul:
+    os << "RPNTypeMul";
+    break;
+  case RPNTypeSumBegin:
+    os << "RPNTypeSumBegin";
+    break;
+  case RPNTypeSumEnd:
+    os << "RPNTypeSumEnd";
+    break;
+  case RPNTypeUnknown:
+    os << "RPNTypeUnknown";
+    break;
+  case RpnTypeSin:
+    os << "RpnTypeSin";
+    break;
+  case RpnTypeCos:
+    os << "RpnTypeCos";
+    break;
+  default:
+    assert(false && "Unhandle RPN");
+  };
+  return os;
+}
+
 inline int arity(RPNType type) {
   switch (type) {
   case RPNTypeMul:

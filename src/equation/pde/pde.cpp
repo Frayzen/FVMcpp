@@ -74,29 +74,28 @@ ASTPtr expandMulAndSum(ASTPtr eq) {
     assert(!node.checkType<ASTMatrix>());
     if (auto mul = node.checkType<ASTMultiply>()) {
       auto children = mul->getChildren();
-
-      auto topPlus = std::make_shared<ASTPlus>();
-      auto &topChildren = topPlus->getChildren();
-      topChildren.push_back(std::make_shared<ASTMultiply>());
-      for (auto c : children) {
-        if (c->checkType<ASTPlus>()) {
+      auto createdPlus = std::make_shared<ASTPlus>();
+      auto &createdPlusChildren = createdPlus->getChildren();
+      createdPlusChildren.push_back(std::make_shared<ASTMultiply>());
+      for (auto child : children) {
+        if (child->checkType<ASTPlus>()) {
           std::vector<ASTPtr> res;
-          for (auto op : c->getChildren()) {
-            for (auto topC : topChildren) {
-              ASTPtr topCTimeOp = topC->copy();
-              topCTimeOp = topCTimeOp * op;
-              res.push_back(topCTimeOp);
+          for (auto plusChild : child->getChildren()) {
+            for (auto alreadyProcessedChild : createdPlusChildren) {
+              ASTPtr copy = alreadyProcessedChild->copy();
+              copy = copy * plusChild;
+              res.push_back(copy);
             }
           }
-          topChildren = res;
+          createdPlusChildren = res;
         } else {
-          for (ASTPtr &topC : topChildren)
-            topC = topC * c;
+          for (ASTPtr &topC : createdPlusChildren)
+            topC = topC * child;
         }
       }
-      if (topChildren.size() == 1)
-        return topChildren[0];
-      return topPlus->shared_from_this();
+      if (createdPlusChildren.size() == 1)
+        return createdPlusChildren[0];
+      return createdPlus->shared_from_this();
     }
     if (auto sum = node.checkType<ASTSum>()) {
       auto &child = sum->getChildren()[0];

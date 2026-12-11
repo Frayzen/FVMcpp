@@ -1,3 +1,4 @@
+#pragma once
 #include "kmock/view.hpp"
 #include <cassert>
 #include <cstdint>

@@ -16,6 +16,8 @@ enum class ItemId {
 };
 
 using ItemIdBaseType = uint32_t;
+const ItemIdBaseType invalidElement =
+    std::numeric_limits<ItemIdBaseType>::max();
 
 template <ItemId item_type> class ItemIdT {
 public:

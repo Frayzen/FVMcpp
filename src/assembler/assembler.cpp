@@ -1,12 +1,13 @@
 #include "assembler.hpp"
 #include "assembler/assembler_context.hpp"
+#include "assembler/index.hpp"
 #include "assembler/iterator_manager.hpp"
+#include "assembler/stack_manager.hpp"
 #include "equation/location.hpp"
 #include "equation/rpn/rpn_node.hpp"
 #include "equation/rpn/rpn_stats.hpp"
-#include "matrix/linsys_mat.hpp"
+#include "mesh/mesh_items/item_id.hpp"
 #include <map>
-#include <set>
 
 static void handleBuild(Topology &topo, Location from, Location to) {
   switch (combine(from, to)) {
@@ -61,9 +62,11 @@ size_t amountItem(Topology &topo, Location loc) {
   return 0;
 }
 
-size_t computeAmountCoeff(AssemblerContext &context) {
-  size_t amountReduced = 0;
+std::pair<size_t, Kokkos::View<size_t *>>
+computeAmountCoeff(AssemblerContext &context) {
   const size_t MAX_ENCOUNTERED_INDICES = 16;
+  size_t amountReduced = 0;
+  Kokkos::View<size_t *> coeffOffsets(context.amountRootNodeItems);
   for (size_t rootId = 0; rootId < context.amountRootNodeItems; rootId++) {
     IteratorManager itManager(context, rootId, context.rootLocation);
 
@@ -97,12 +100,15 @@ size_t computeAmountCoeff(AssemblerContext &context) {
         }
       }
     }
+    // WARNING: this is the reduce part and cannot be parallelized in a
+    // straightforward way
+    coeffOffsets(rootId) = amountReduced;
     amountReduced += amountEncountered;
   }
-  return amountReduced;
+  return {amountReduced, coeffOffsets};
 }
 
-void Assembler::assemble(Mesh &mesh) {
+LinearSystemMatrix Assembler::assemble(Mesh &mesh) {
   size_t amountRootIndexItem = amountItem(mesh.topology, rootLocation);
 
   RPNStats stats = RPNStats::init();
@@ -124,28 +130,62 @@ void Assembler::assemble(Mesh &mesh) {
 
   precomputeRequiredMeshConnectivity(mesh, stats.maxSimultaneousIndices);
 
-  size_t amountCoeffInSystem = computeAmountCoeff(context);
+  auto [amountCoeffInSystem, coeffOffsets] = computeAmountCoeff(context);
   std::cout << "FOUND " << amountCoeffInSystem << " COEFFS " << std::endl;
 
   Kokkos::View<double **> stackView(amountRootIndexItem, stats.maxDepth);
 
-  // size_t nbKnowns = amountRootIndexItem;
-  // std::map<IndexRef, Location> indexToLocation;
-  // for (RPN &rpn : rpns) {
-  //   for (RPNNode &node : rpn.nodes) {
-  //     if (node.type == RPNTypeUnknown) {
-  //       RPNDataUnknown &data = node.data.dataUnknown;
-  //       if (indexToLocation.contains(data.indexRef))
-  //         continue;
-  //       indexToLocation.insert(data.indexRef) data.indexRef;
-  //       Location lcoation nbKnowns += amountItem(mesh.topology, location);
-  //     }
-  //   }
-  // }
+  size_t nbKnowns = amountRootIndexItem * unknownSize;
+  LinearSystemMatrix mat(amountCoeffInSystem, nbKnowns);
 
-  // LinearSystemMatrix mat(amountCoeffInSystem, nbKnowns);
+  for (size_t i = 0; i < context.rpnNodes.size(); i++) {
+    std::cout << "NODE [" << i << "] :" << context.rpnNodes(i).type
+              << std::endl;
+  }
 
   for (size_t rootId = 0; rootId < amountRootIndexItem; rootId++) {
-    auto stack = Kokkos::subview(stackView, rootId, Kokkos::ALL);
+    size_t coeffOffset = coeffOffsets(rootId);
+    size_t currentRow = rootId * unknownSize;
+
+    StackManager stack(Kokkos::subview(stackView, rootId, Kokkos::ALL));
+    IteratorManager itManager(context, rootId, context.rootLocation);
+
+    IndexValue unknown = invalidElement;
+    for (size_t instructionPointer = 0;
+         instructionPointer < context.rpnNodes.size(); instructionPointer++) {
+      auto node = context.rpnNodes(instructionPointer);
+      if (node.type == RPNTypeSumBegin)
+        itManager.beginSum(node);
+      if (node.type == RPNTypeSumEnd) {
+        if (itManager.endSum(node) == RestartLoop)
+          instructionPointer -= node.data.dataSumEnd.amountChildren;
+      }
+      if (node.type == RPNTypeUnknown) {
+        unknown = itManager.getIndex(node.data.dataUnknown.indexRef);
+        stack.push(1);
+      }
+      if (node.type == RPNTypeScalar)
+        stack.push(node.data.scalar);
+      if (node.type == RPNTypePlus)
+        stack.push(stack.pop() + stack.pop());
+      if (node.type == RPNTypeMul)
+        stack.push(stack.pop() * stack.pop());
+      bool appendCoeff =
+          node.type == RPNTypeSumEnd || node.type == RPNTypeContribute;
+      appendCoeff &= !stack.empty();
+      if (appendCoeff) {
+        double value = stack.pop();
+        if (unknown != invalidElement)
+          mat.setUnknown(coeffOffset++, value, currentRow, unknown);
+        else
+          mat.setKnown(currentRow, -value);
+        unknown = invalidElement;
+      }
+      if (node.type == RpnTypeNewRow) {
+        assert(stack.empty());
+        currentRow++;
+      }
+    }
   }
+  return mat;
 }

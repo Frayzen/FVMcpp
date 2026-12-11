@@ -7,6 +7,7 @@
 #include "equation/ast/ast_values.hpp"
 #include "equation/pde/pde.hpp"
 #include "mesh/mesh.hpp"
+#include "solver/solver.hpp"
 
 int main() {
   std::cout << "==================================================\n";
@@ -15,21 +16,17 @@ int main() {
 
   Mesh mesh = createCartesianGrid({0, 0}, {1, 1}, {3, 3});
 
-  // PDE pde(1, LocationCell, [&](const Unknown &u, const ASTIndex &j) {
-  //   return u(j) + 3 - sumCells(j, [&](const ASTIndex &k) { return -1 * u(k);
-  //   });
-  // });
-
-  PDE pde(3, LocationCell, [&](const Unknown &u, const ASTIndex &j) {
-    return u(j) + 3 - sumCells(j, [&](const ASTIndex &k) { return -1 * u(k); });
+  PDE pde(1, LocationCell, [&](const Unknown &u, const ASTIndex &j) {
+    return u(j) + 3 - sumCells(j, [&](const ASTIndex &k) { return u(k); });
   });
 
-  // auto rpns = pde.process();
-  // for (auto rpn : rpns)
-  //   std::cout << rpn << std::endl;
-
   Assembler assembler(pde);
-  assembler.assemble(mesh);
+  LinearSystemMatrix mat = assembler.assemble(mesh);
+  std::cout << mat << std::endl;
+
+  auto res = solve(mat);
+  for (size_t i = 0; i < res.size(); i++)
+    std::cout << "res [" << i << "] = " << res(i) << std::endl;
 
   return 0;
 }

@@ -1,5 +1,7 @@
 #include "ast_operators.hpp"
+#include "equation/ast/ast_sum.hpp"
 #include "equation/ast/ast_values.hpp"
+#include <iostream>
 
 static bool isZero(const ASTPtr &n) {
   auto s = n->checkType<ASTScalar>();
@@ -72,9 +74,17 @@ ASTPtr operator*(ASTPtr left, ASTPtr right) {
     return right;
   if (isOne(right))
     return left;
-  if (auto lScal = left->checkType<ASTScalar>())
+  if (right->checkType<ASTScalar>() && left->checkType<ASTSum>())
+    return right * left;
+  if (auto lScal = left->checkType<ASTScalar>()) {
     if (auto rScal = right->checkType<ASTScalar>())
       return std::make_shared<ASTScalar>(lScal->scalar * rScal->scalar);
+    else if (right->checkType<ASTSum>()) {
+      auto child = right->getChildren()[0]->copy();
+      right->getChildren()[0] = left * child;
+      return right;
+    }
+  }
 
   auto operands = operandsOf<ASTMultiply>(left);
   auto rhsOperands = operandsOf<ASTMultiply>(right);
