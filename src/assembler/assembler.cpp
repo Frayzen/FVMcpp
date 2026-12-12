@@ -64,15 +64,15 @@ size_t amountItem(Topology &topo, Location loc) {
 
 std::pair<size_t, Kokkos::View<size_t *>>
 computeAmountCoeff(AssemblerContext &context) {
-  const size_t MAX_ENCOUNTERED_INDICES = 16;
   size_t amountReduced = 0;
   Kokkos::View<size_t *> coeffOffsets(context.amountRootNodeItems);
   for (size_t rootId = 0; rootId < context.amountRootNodeItems; rootId++) {
     IteratorManager itManager(context, rootId, context.rootLocation);
 
-    IndexValue encounteredIds[MAX_ENCOUNTERED_INDICES] = {};
-    Location encounteredLocs[MAX_ENCOUNTERED_INDICES] = {};
-    size_t amountEncountered = 0;
+    // The assembly writes one coefficient per unknown encountered (duplicated
+    // (row, col) pairs are summed when the matrix is consumed), so this count
+    // must match it exactly or the root items would overwrite each other.
+    size_t amountCoeffs = 0;
 
     for (size_t instructionPointer = 0;
          instructionPointer < context.rpnNodes.size(); instructionPointer++) {
@@ -83,31 +83,13 @@ computeAmountCoeff(AssemblerContext &context) {
         if (itManager.endSum(node) == RestartLoop)
           instructionPointer -= node.data.dataSumEnd.amountChildren;
       }
-      if (node.type == RPNTypeUnknown) {
-        auto curIndex = itManager.getIndex(node.data.dataUnknown.indexRef);
-        auto curLocation =
-            itManager.getIndexLocation(node.data.dataUnknown.indexRef);
-        bool foundInEncountered = false;
-        for (size_t i = 0; i < amountEncountered; i++) {
-          if (encounteredIds[i] == curIndex &&
-              encounteredLocs[i] == curLocation)
-            foundInEncountered = true;
-        }
-        if (!foundInEncountered) {
-          encounteredIds[amountEncountered] = curIndex;
-          encounteredLocs[amountEncountered] = curLocation;
-          amountEncountered++;
-        }
-      }
-      if (node.type == RPNTypeNewRow) {
-        for (size_t i = 0; i < amountEncountered; i++)
-          encounteredIds[i] = 0;
-      }
+      if (node.type == RPNTypeUnknown)
+        amountCoeffs++;
     }
     // WARNING: this is the reduce part and cannot be parallelized in a
     // straightforward way
     coeffOffsets(rootId) = amountReduced;
-    amountReduced += amountEncountered;
+    amountReduced += amountCoeffs;
   }
   return {amountReduced, coeffOffsets};
 }
