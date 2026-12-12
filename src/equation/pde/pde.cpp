@@ -148,7 +148,7 @@ static bool assertLinearInUnknowns(const ASTPtr &node, Location rootLocation) {
   return hasUnknown;
 }
 
-void PDE::astOfVectorToVectorOfAst() {
+void MeshArithmetic::astOfVectorToVectorOfAst() {
   ast = ast->transformDfsPostOrder(
       [](AST &node) {
         if (node.checkType<ASTMultiply>()) {
@@ -180,7 +180,7 @@ void PDE::astOfVectorToVectorOfAst() {
     ast = matrix({{scalar->scalar}});
 }
 
-RPN PDE::equationToRPN(ASTPtr &equation) {
+RPN MeshArithmetic::equationToRPN(ASTPtr &equation) {
   // std::cout << "CHECK\n" << *c << "\n";
   ASTPtr res = expandMulAndSum(equation);
   // std::cout << "EXPAND MUL AND SUM\n" << *res << std::endl;
@@ -199,7 +199,7 @@ RPN PDE::equationToRPN(ASTPtr &equation) {
   return rpn;
 }
 
-std::vector<RPN> PDE::process() {
+std::vector<RPN> MeshArithmetic::process() {
   // std::cout << "INPUT\n" << *ast << "\n";
 
   /*

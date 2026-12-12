@@ -33,7 +33,7 @@ public:
 class Unknown {
 private:
   Unknown(size_t size) : size(size) {}
-  friend class PDE;
+  friend class MeshArithmetic;
 
 public:
   const size_t size;

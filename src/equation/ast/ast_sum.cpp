@@ -1,8 +1,6 @@
 #include "ast_sum.hpp"
 
 ASTPtr ASTSet::copy() const {
-  auto sourceCopy = std::static_pointer_cast<ASTIndex>(sourceIndex.copy());
-  auto createdCopy = std::static_pointer_cast<ASTIndex>(createdIndex.copy());
   return std::make_shared<ASTSet>(sourceIndex, createdIndex);
 }
 

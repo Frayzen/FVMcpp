@@ -74,7 +74,7 @@ public:
   ASTIndex(Location type, uint8_t value) : value(value), location(type) {}
 
   friend class AST;
-  friend class PDE;
+  friend class MeshArithmetic;
 
   std::ostream &print(std::ostream &os) const override {
     return os << "ASTIndex(" << (size_t)value << " at " << location << ")";

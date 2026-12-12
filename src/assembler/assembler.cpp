@@ -99,6 +99,10 @@ computeAmountCoeff(AssemblerContext &context) {
           amountEncountered++;
         }
       }
+      if (node.type == RPNTypeNewRow) {
+        for (size_t i = 0; i < amountEncountered; i++)
+          encounteredIds[i] = 0;
+      }
     }
     // WARNING: this is the reduce part and cannot be parallelized in a
     // straightforward way
@@ -108,7 +112,21 @@ computeAmountCoeff(AssemblerContext &context) {
   return {amountReduced, coeffOffsets};
 }
 
+static double volumeOf(Mesh &mesh, Location loc, IndexValue value) {
+  switch (loc) {
+  case LocationNode:
+    return 1;
+  case LocationFace:
+    return mesh.faceSurfaces()[value];
+  case LocationCell:
+    return mesh.cellVolumes()[value];
+  };
+  assert(false && "Should not reach this point");
+  return 0;
+}
+
 LinearSystemMatrix Assembler::assemble(Mesh &mesh) {
+  assert(mesh.dimension() == dimension);
   size_t amountRootIndexItem = amountItem(mesh.topology, rootLocation);
 
   RPNStats stats = RPNStats::init();
@@ -154,36 +172,61 @@ LinearSystemMatrix Assembler::assemble(Mesh &mesh) {
     for (size_t instructionPointer = 0;
          instructionPointer < context.rpnNodes.size(); instructionPointer++) {
       auto node = context.rpnNodes(instructionPointer);
-      if (node.type == RPNTypeSumBegin)
+      switch (node.type) {
+      case RPNTypeSumBegin:
         itManager.beginSum(node);
-      if (node.type == RPNTypeSumEnd) {
+        break;
+
+      case RPNTypeSumEnd:
         if (itManager.endSum(node) == RestartLoop)
           instructionPointer -= node.data.dataSumEnd.amountChildren;
+        [[fallthrough]];
+
+      case RPNTypeContribute: {
+        if (!stack.empty()) {
+          double value = stack.pop();
+          if (unknown != invalidElement)
+            mat.setUnknown(coeffOffset++, value, currentRow, unknown);
+          else
+            mat.setKnown(currentRow, -value);
+          unknown = invalidElement;
+        }
+        break;
       }
-      if (node.type == RPNTypeUnknown) {
-        unknown = itManager.getIndex(node.data.dataUnknown.indexRef);
+
+      case RPNTypeUnknown:
+        unknown =
+            itManager.getIndex(node.data.dataUnknown.indexRef) * unknownSize +
+            node.data.dataUnknown.unknownRow;
         stack.push(1);
-      }
-      if (node.type == RPNTypeScalar)
+        break;
+
+      case RPNTypeScalar:
         stack.push(node.data.scalar);
-      if (node.type == RPNTypePlus)
+        break;
+
+      case RPNTypePlus:
         stack.push(stack.pop() + stack.pop());
-      if (node.type == RPNTypeMul)
+        break;
+
+      case RPNTypeMul:
         stack.push(stack.pop() * stack.pop());
-      bool appendCoeff =
-          node.type == RPNTypeSumEnd || node.type == RPNTypeContribute;
-      appendCoeff &= !stack.empty();
-      if (appendCoeff) {
-        double value = stack.pop();
-        if (unknown != invalidElement)
-          mat.setUnknown(coeffOffset++, value, currentRow, unknown);
-        else
-          mat.setKnown(currentRow, -value);
-        unknown = invalidElement;
-      }
-      if (node.type == RpnTypeNewRow) {
+        break;
+
+      case RPNTypeNewRow:
         assert(stack.empty());
         currentRow++;
+        break;
+      case RPNTypeMeshVolume:
+        stack.push(volumeOf(mesh,
+                            itManager.getIndexLocation(node.data.indexRef),
+                            itManager.getIndex(node.data.indexRef)));
+        break;
+      case RPNTypeInvalid:
+      case RPNTypeSin:
+      case RPNTypeCos:
+        assert(false && "Those RPN are not handled");
+        break;
       }
     }
   }

@@ -36,19 +36,23 @@ static std::string toString(const RPNNode &node) {
     break;
   case RPNTypeUnknown:
     oss << "Unknown (index: " << (size_t)node.data.dataUnknown.indexRef
-        << " | id: " << node.data.dataUnknown.unknownRow << ")";
+        << " | row: " << node.data.dataUnknown.unknownRow << ")";
     break;
-  case RpnTypeSin:
+  case RPNTypeMeshVolume:
+    oss << "MeshVolume (index: " << (size_t)node.data.dataUnknown.indexRef
+        << ")";
+    break;
+  case RPNTypeSin:
     oss << "Sin";
     break;
-  case RpnTypeCos:
+  case RPNTypeCos:
     oss << "Cos";
     break;
   case RPNTypeContribute:
     oss << "Contribute";
     break;
   case RPNTypeInvalid:
-  case RpnTypeNewRow:
+  case RPNTypeNewRow:
     assert(false && "Those RPN should not appear");
     break;
   }
@@ -155,7 +159,7 @@ Kokkos::View<RPNNode *> linearize(std::vector<RPN> rpns) {
     for (auto node : rpn.nodes) {
       res(i++) = node;
     }
-    res(i++) = RPNNode(RpnTypeNewRow);
+    res(i++) = RPNNode(RPNTypeNewRow);
   }
   assert(i == amount);
   return res;

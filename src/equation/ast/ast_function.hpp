@@ -16,7 +16,7 @@ public:
 
   RPN makeRPN() const override {
     RPN res = children[0]->makeRPN();
-    res.append(RPNNode(RpnTypeSin));
+    res.append(RPNNode(RPNTypeSin));
     return res;
   }
 };
@@ -34,7 +34,7 @@ public:
 
   RPN makeRPN() const override {
     RPN res = children[0]->makeRPN();
-    res.append(RPNNode(RpnTypeCos));
+    res.append(RPNNode(RPNTypeCos));
     return res;
   }
 };

@@ -2,79 +2,35 @@
 
 #include "assembler/index.hpp"
 #include "equation/location.hpp"
+#include "equation/node_list.hpp"
 #include <cassert>
 #include <cstdint>
 
 enum RPNType {
-  RPNTypeInvalid,
-  RpnTypeNewRow,
-  RPNTypeScalar,
-  RPNTypeMul,
-  RPNTypeContribute,
-  RPNTypePlus,
-  RPNTypeSumBegin,
-  RPNTypeSumEnd,
-  RPNTypeUnknown,
-  RpnTypeSin,
-  RpnTypeCos,
+#define X(Name, Arity) RPNType##Name,
+  NodeList
+#undef X
 };
 
 inline std::ostream &operator<<(std::ostream &os, RPNType type) {
   switch (type) {
-  case RpnTypeNewRow:
-    os << "RpnTypeNewRow";
+#define X(Name, Arity)                                                         \
+  case RPNType##Name:                                                          \
+    os << "RPNType" #Name;                                                     \
     break;
-  case RPNTypeScalar:
-    os << "RPNTypeScalar";
-    break;
-  case RPNTypeContribute:
-    os << "RPNTypeContribute";
-    break;
-  case RPNTypePlus:
-    os << "RPNTypePlus";
-    break;
-  case RPNTypeMul:
-    os << "RPNTypeMul";
-    break;
-  case RPNTypeSumBegin:
-    os << "RPNTypeSumBegin";
-    break;
-  case RPNTypeSumEnd:
-    os << "RPNTypeSumEnd";
-    break;
-  case RPNTypeUnknown:
-    os << "RPNTypeUnknown";
-    break;
-  case RpnTypeSin:
-    os << "RpnTypeSin";
-    break;
-  case RpnTypeCos:
-    os << "RpnTypeCos";
-    break;
-  default:
-    assert(false && "Unhandle RPN");
+    NodeList
+#undef X
   };
   return os;
 }
 
 inline int arity(RPNType type) {
   switch (type) {
-  case RPNTypeMul:
-  case RPNTypePlus:
-  case RPNTypeSumEnd:
-    return 2;
-  case RpnTypeSin:
-  case RpnTypeCos:
-  case RPNTypeContribute:
-    return 1;
-  case RPNTypeUnknown:
-  case RPNTypeScalar:
-  case RPNTypeSumBegin:
-    return 0;
-  case RPNTypeInvalid:
-  case RpnTypeNewRow:
-    assert(false && "Unhandle RPN");
-    break;
+#define X(Name, Arity)                                                         \
+  case RPNType##Name:                                                          \
+    return Arity;
+    NodeList
+#undef X
   }
   return -1;
 }
@@ -100,6 +56,7 @@ union RPNData {
   RPNDataUnknown dataUnknown;
   RPNDataSumBegin dataSumBegin;
   RPNDataSumEnd dataSumEnd;
+  IndexRef indexRef;
 };
 
 struct RPN;

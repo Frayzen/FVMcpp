@@ -12,11 +12,12 @@ private:
   void precomputeRequiredMeshConnectivity(Mesh &m, size_t maxIndices);
   void assembleSystem(Mesh &m);
   size_t unknownSize;
+  Dimension dimension;
 
 public:
-  Assembler(PDE &pde)
-      : rpns(pde.process()), rootLocation(pde.index.location),
-        unknownSize(pde.unknown.size) {}
+  Assembler(MeshArithmetic &system)
+      : rpns(system.process()), rootLocation(system.index.location),
+        unknownSize(system.unknown.size), dimension(system.dimension) {}
 
   LinearSystemMatrix assemble(Mesh &m);
 };

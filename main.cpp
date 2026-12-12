@@ -3,6 +3,7 @@
 
 #include "assembler/assembler.hpp"
 #include "equation/ast/ast.hpp"
+#include "equation/ast/ast_mesh.hpp"
 #include "equation/ast/ast_sum.hpp"
 #include "equation/ast/ast_values.hpp"
 #include "equation/pde/pde.hpp"
@@ -14,13 +15,15 @@ int main() {
   std::cout << "   FVM Parallel Expression Solver Test Execution   \n";
   std::cout << "==================================================\n\n";
 
-  Mesh mesh = createCartesianGrid({0, 0}, {1, 1}, {3, 3});
+  Mesh mesh = createCartesianGrid({0, 0}, {1, 1}, {2, 2});
 
-  PDE pde(1, LocationCell, [&](const Unknown &u, const ASTIndex &j) {
-    return u(j) + 3 - sumCells(j, [&](const ASTIndex &k) { return u(k); });
-  });
+  MeshArithmetic system(
+      2, 2, LocationCell, [&](const Unknown &u, const ASTIndex &j) {
+        return u(j) + 3 -
+               sumCells(j, [&](const ASTIndex &k) { return u(k) * volume(k); });
+      });
 
-  Assembler assembler(pde);
+  Assembler assembler(system);
   LinearSystemMatrix mat = assembler.assemble(mesh);
   std::cout << mat << std::endl;
 
