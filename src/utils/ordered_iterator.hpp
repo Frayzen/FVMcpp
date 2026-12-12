@@ -1,7 +1,9 @@
 #pragma once
-#include "kmock/view.hpp"
+#include "utils/memory.hpp"
 #include <iterator>
 
+// Goes through a view forwards (step 1) or backwards (step -1). The position of
+// the end of a backwards iteration is -1.
 template <typename T> class OrderedIterator {
 public:
   using iterator_category = std::bidirectional_iterator_tag;
@@ -10,8 +12,8 @@ public:
   using pointer = T *;
   using reference = T &;
 
-  OrderedIterator(Kokkos::View<T *> view, int step)
-      : view(view), cur(0), step_(step) {}
+  OrderedIterator(HostView<T *> view, int position, int step)
+      : view(view), cur(position), step_(step) {}
 
   reference operator*() const { return view(cur); }
   pointer operator->() const { return &view(cur); }
@@ -39,7 +41,7 @@ public:
   }
 
   friend bool operator==(const OrderedIterator &a, const OrderedIterator &b) {
-    return a.view == b.view;
+    return a.view == b.view && a.cur == b.cur;
   }
 
   friend bool operator!=(const OrderedIterator &a, const OrderedIterator &b) {
@@ -47,7 +49,7 @@ public:
   }
 
 private:
-  Kokkos::View<T *> view;
+  HostView<T *> view;
   int cur;
   int step_; // +1 or -1
 };

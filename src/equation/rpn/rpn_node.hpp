@@ -3,6 +3,7 @@
 #include "equation/index.hpp"
 #include "equation/location.hpp"
 #include "equation/node_list.hpp"
+#include "utils/memory.hpp"
 #include <cassert>
 #include <cstdint>
 
@@ -95,7 +96,7 @@ struct RPNNode {
   RPNData data;
   RPNType type;
 
-  RPNNode() : type(RPNTypeInvalid) {};
+  KOKKOS_FUNCTION RPNNode() : type(RPNTypeInvalid) {};
   RPNNode(RPNType type, RPNData data) : data(data), type(type) {}
   RPNNode(RPNType type) : data(), type(type) {}
 };

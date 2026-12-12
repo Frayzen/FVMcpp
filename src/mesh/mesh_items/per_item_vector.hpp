@@ -1,7 +1,7 @@
 #pragma once
-#include "kmock/view.hpp"
 #include "mesh/mesh_items/item_id.hpp"
 #include "mesh/mesh_items/item_values.hpp"
+#include "utils/memory.hpp"
 #include <vector>
 
 template <ItemId itemType, typename DataType> class PerItemVector {
@@ -9,15 +9,19 @@ public:
   PerItemVector() = default;
   PerItemVector(std::vector<size_t> offsets_vec,
                 std::vector<std::remove_const_t<DataType>> data_vec)
-      : offsets(offsets_vec.size()), data(data_vec.size()) {
+      : offsets("offsets", offsets_vec.size()), data("data", data_vec.size()) {
     for (size_t i = 0; i < offsets_vec.size(); i++)
       offsets(i) = offsets_vec[i];
     for (size_t i = 0; i < data_vec.size(); i++)
       data(i) = data_vec[i];
   };
 
-  Kokkos::View<size_t *> offsets;
-  Kokkos::View<std::remove_const_t<DataType> *> data;
+  PerItemVector(HostView<size_t *> offsets,
+                HostView<std::remove_const_t<DataType> *> data)
+      : offsets(offsets), data(data) {}
+
+  HostView<size_t *> offsets;
+  HostView<std::remove_const_t<DataType> *> data;
 
   size_t size() const { return offsets.size() == 0 ? 0 : offsets.size() - 1; }
 

@@ -51,7 +51,7 @@ public:
   // From the values of every row of the first item, then of the second one, ...
   // This is how the result of a system is ordered:
   //   CellField solution(solve(matrix), unknownSize);
-  FieldT(const Kokkos::View<double *> &values, size_t rows)
+  FieldT(const HostView<double *> &values, size_t rows)
       : FieldT(rows == 0 ? 0 : values.size() / rows, rows) {
     // CHECK: every item has the same amount of rows
     checkEquation(rows != 0 && values.size() % rows == 0,

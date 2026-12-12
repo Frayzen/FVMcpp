@@ -17,10 +17,11 @@ private:
   size_t unknownSize;
   Dimension dimension;
 
-  void precomputeRequiredMeshConnectivity(Mesh &m, size_t maxIndices);
+  // The MeshPart that are read by the instructions
+  unsigned requiredMeshParts(size_t maxIndices) const;
   RPNStats computeStats();
   AssemblerContext createContext(Mesh &mesh);
-  void computeInto(Mesh &mesh, Kokkos::View<double **> values);
+  void computeInto(Mesh &mesh, HostView<double **> values);
 
 public:
   Assembler(MeshArithmetic &system)

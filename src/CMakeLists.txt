@@ -34,13 +34,13 @@ function(fvm_add_library folder)
     COMMAND
       ${CMAKE_COMMAND} -DSOURCE_DIR=${FVM_SOURCE_DIR} -DFOLDER=${folder}
       -DDEPENDS=${depends} -P ${PROJECT_SOURCE_DIR}/cmake/CheckDependencies.cmake)
+  set_tests_properties(dependencies.${folder} PROPERTIES LABELS quick)
 endfunction()
 
 set(FVM_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 
 # A folder can only depend on the ones that are above it
 set(FVM_FOLDERS
-    kmock
     utils
     mesh
     matrix

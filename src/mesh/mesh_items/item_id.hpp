@@ -1,5 +1,6 @@
 #pragma once
 
+#include "utils/memory.hpp"
 #include <cstdint>
 #include <limits>
 
@@ -16,7 +17,7 @@ enum class ItemId {
 };
 
 using ItemIdBaseType = uint32_t;
-const ItemIdBaseType invalidElement =
+constexpr ItemIdBaseType invalidElement =
     std::numeric_limits<ItemIdBaseType>::max();
 
 template <ItemId item_type> class ItemIdT {
@@ -27,16 +28,16 @@ private:
   base_type m_id;
 
 public:
-  constexpr operator const base_type &() const { return m_id; }
+  KOKKOS_FUNCTION constexpr operator const base_type &() const { return m_id; }
 
-  constexpr ItemIdT operator++(int) { return ItemIdT{m_id++}; }
+  KOKKOS_FUNCTION constexpr ItemIdT operator++(int) { return ItemIdT{m_id++}; }
 
-  constexpr ItemIdT &operator++() {
+  KOKKOS_FUNCTION constexpr ItemIdT &operator++() {
     ++m_id;
     return *this;
   }
 
-  constexpr ItemIdT &operator=(base_type id) {
+  KOKKOS_FUNCTION constexpr ItemIdT &operator=(base_type id) {
     m_id = id;
     return *this;
   }
@@ -45,7 +46,7 @@ public:
 
   constexpr ItemIdT &operator=(ItemIdT &&) = default;
 
-  constexpr ItemIdT(base_type id) : m_id{id} {}
+  KOKKOS_FUNCTION constexpr ItemIdT(base_type id) : m_id{id} {}
 
   constexpr ItemIdT(const ItemIdT &) = default;
 

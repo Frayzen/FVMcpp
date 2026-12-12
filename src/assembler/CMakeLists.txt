@@ -3,10 +3,9 @@ fvm_add_library(
   SOURCES
   assembler.cpp
   contributor.cpp
-  iterator_manager.cpp
   stack_manager.cpp
   DEPENDS
   equation
-  kmock
+  utils
   matrix
   mesh)

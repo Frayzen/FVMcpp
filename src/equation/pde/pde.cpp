@@ -7,6 +7,7 @@
 #include "equation/rpn/rpn_node.hpp"
 #include <algorithm>
 #include <iostream>
+#include <stdexcept>
 
 // sort the children like:
 //  [ SUMS, MATRICES, REST ]
@@ -33,19 +34,14 @@ ASTPtr applyOperation(ASTPtr &lhs, ASTPtr &rhs, OpType opType) {
     else
       return lhs + rhs;
   }
-  assert(false && "Something wrong happened...");
+  throw std::logic_error("Unknown type of operation");
 }
 
 using iterator = std::vector<ASTPtr>::iterator;
 ASTPtr reduce(iterator begin, iterator end, OpType opType) {
   assert(begin != end && "reduce called on empty range");
-  double identity;
-  if (opType == OpTypeAdd)
-    identity = 0;
-  else if (opType == OpTypeMul)
-    identity = 1;
-  else
-    assert(false && "Wrong op type");
+  assert((opType == OpTypeAdd || opType == OpTypeMul) && "Wrong op type");
+  const double identity = opType == OpTypeAdd ? 0 : 1;
   ASTPtr acc = std::make_shared<ASTScalar>(identity);
   for (auto it = begin; it != end; ++it)
     acc = applyOperation(acc, *it, opType);

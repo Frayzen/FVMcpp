@@ -1,7 +1,7 @@
 #pragma once
 
 #include "equation/rpn/rpn_node.hpp"
-#include "kmock/view.hpp"
+#include "utils/memory.hpp"
 #include <memory>
 #include <vector>
 
@@ -12,7 +12,7 @@ struct RPNTreeNode {
 
 // Values (item x row) that are read by an RPN
 struct RPNField {
-  Kokkos::View<double **> values;
+  HostView<double **> values;
   Location location;
 };
 

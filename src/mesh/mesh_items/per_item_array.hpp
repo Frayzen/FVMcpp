@@ -1,17 +1,18 @@
 #pragma once
 #include "item_id.hpp"
-#include "kmock/view.hpp"
 #include "mesh/mesh_items/item_values.hpp"
+#include "utils/memory.hpp"
+#include <cassert>
 
 template <ItemId itemType, typename DataType> class PerItemArray {
 public:
   static constexpr ItemId type{itemType};
-  Kokkos::View<std::remove_const_t<DataType> **> data;
+  HostView<std::remove_const_t<DataType> **> data;
 
   PerItemArray() = default;
-  PerItemArray(Kokkos::View<std::remove_const_t<DataType> **> view)
-      : data(view) {};
-  PerItemArray(int amountArray, int arraySize) : data(amountArray, arraySize) {}
+  PerItemArray(HostView<std::remove_const_t<DataType> **> view) : data(view) {};
+  PerItemArray(int amountArray, int arraySize)
+      : data("itemArray", amountArray, arraySize) {}
 
   size_t size() const { return data.extent(0); }
   size_t getItemSize() const { return data.extent(1); }

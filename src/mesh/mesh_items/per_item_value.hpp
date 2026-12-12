@@ -7,6 +7,12 @@ class PerItemValue : public PerItemArray<itemType, DataType> {
 public:
   PerItemValue(size_t size) : PerItemArray<itemType, DataType>(size, 1) {};
 
+  // One value per item: the view has a single column
+  PerItemValue(HostView<DataType **> view)
+      : PerItemArray<itemType, DataType>(view) {
+    assert(view.extent(1) == 1);
+  }
+
   DataType &operator[](ItemIdT<itemType> i) {
     return this->data(static_cast<size_t>(i), 0);
   }

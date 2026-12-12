@@ -1,7 +1,7 @@
 #include "linsys_mat.hpp"
 
-Kokkos::View<double **> toDense(const LinearSystemMatrix &sys, size_t n) {
-  Kokkos::View<double **> dense(n, n);
+HostView<double **> toDense(const LinearSystemMatrix &sys, size_t n) {
+  HostView<double **> dense("dense", n, n);
   for (size_t i = 0; i < n; i++)
     for (size_t j = 0; j < n; j++)
       dense(i, j) = 0.0;

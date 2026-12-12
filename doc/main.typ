@@ -23,10 +23,12 @@
   "GettingStarted.typ",
   "Equations.typ",
   "Fields.typ",
+  "Solving.typ",
   "Export.typ",
   "Euler.typ",
   "Mesh.typ",
   "Architecture.typ",
+  "Gpu.typ",
 ) {
   pagebreak(weak: true)
   include file

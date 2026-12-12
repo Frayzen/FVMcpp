@@ -68,12 +68,13 @@ double WindTunnel::toCoefficient(double pressure) const {
 
 WindTunnel::Forces WindTunnel::forces() {
   Forces res = {0, 0};
+  const BoundFaceValue<double> pressures = solver.boundaryPressures();
   for (BoundFaceId id : airfoilFaces) {
     const FaceId face = mesh.topology.getBoundFaceToFace()[id];
     // Goes out of the air, so towards the airfoil
     const Coord normal =
         mesh.faceNormal(mesh.topology.getFaceCells(face)[0], face);
-    const double coefficient = toCoefficient(solver.boundaryPressure(id));
+    const double coefficient = toCoefficient(pressures[id]);
     res.drag += coefficient * normal.x() / chord;
     res.lift += coefficient * normal.y() / chord;
   }
@@ -88,8 +89,9 @@ CellArray<double> WindTunnel::pressureCoefficient() const {
 }
 
 double WindTunnel::stagnationCoefficient() const {
+  const BoundFaceValue<double> pressures = solver.boundaryPressures();
   double highest = 0;
   for (BoundFaceId id : airfoilFaces)
-    highest = std::max(highest, solver.boundaryPressure(id));
+    highest = std::max(highest, pressures[id]);
   return toCoefficient(highest);
 }

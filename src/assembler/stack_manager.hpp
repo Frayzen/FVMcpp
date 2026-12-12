@@ -1,20 +1,22 @@
 #pragma once
 
-#include "kmock/view.hpp"
+#include "utils/memory.hpp"
+
 class StackManager {
-  Kokkos::View<double *> stack;
+  DeviceView<double *> stack;
   size_t topIndex;
 
 public:
-  StackManager(Kokkos::View<double *> stack) : stack(stack), topIndex(0) {};
+  KOKKOS_FUNCTION StackManager(const DeviceView<double *> &stack)
+      : stack(stack), topIndex(0) {}
 
-  void push(double value) {
-    assert(topIndex < stack.size());
+  KOKKOS_FUNCTION void push(double value) {
+    KOKKOS_ASSERT(topIndex < stack.extent(0));
     stack(topIndex++) = value;
-  };
-  double pop() {
-    assert(!empty());
+  }
+  KOKKOS_FUNCTION double pop() {
+    KOKKOS_ASSERT(!empty());
     return stack(--topIndex);
-  };
-  constexpr bool empty() const { return topIndex == 0; };
+  }
+  KOKKOS_FUNCTION bool empty() const { return topIndex == 0; }
 };

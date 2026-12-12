@@ -1,4 +1,5 @@
 #include "mesh_exporter.hpp"
+#include "utils/memory.hpp"
 
 #include <filesystem>
 #include <set>
@@ -20,7 +21,7 @@ struct MeshExporter::Impl {
   std::set<std::string> names;
 
   void append(vtkDataSetAttributes *attributes, size_t amountItems,
-              const Kokkos::View<double **> &values, std::string name);
+              const HostView<double **> &values, std::string name);
 };
 
 static std::vector<vtkIdType> toVtkIds(const ItemValues<NodeId> &nodes) {
@@ -88,7 +89,7 @@ MeshExporter::~MeshExporter() = default;
 
 void MeshExporter::Impl::append(vtkDataSetAttributes *attributes,
                                 size_t amountItems,
-                                const Kokkos::View<double **> &values,
+                                const HostView<double **> &values,
                                 std::string name) {
   if (name.empty())
     name = "field" + std::to_string(names.size());

@@ -10,5 +10,5 @@ fvm_add_library(
   rpn/rpn.cpp
   rpn/rpn_stats.cpp
   DEPENDS
-  kmock
+  utils
   mesh)

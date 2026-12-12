@@ -4,7 +4,23 @@ project(FlimFVM)
 
 include(CTest)
 
-add_compile_options(-Wall -Wextra -Werror -pedantic -std=c++20)
+# The parallel kernels. The place where they run (OpenMP, GPU...) is chosen when
+# Kokkos itself is built.
+find_package(Kokkos REQUIRED)
+
+add_compile_options(-Wall -Wextra -std=c++20)
+if(NOT Kokkos_ENABLE_CUDA)
+  # nvcc generates code that has warnings
+  add_compile_options(-Werror -pedantic)
+endif()
+
+option(FVM_SEPARATE_MEMORY
+       "Copy the data sent to the kernels even without GPU, to find missing copies"
+       OFF)
+if(FVM_SEPARATE_MEMORY)
+  add_compile_definitions(FVM_SEPARATE_MEMORY)
+endif()
+
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
   add_compile_options(-g -O0)
 endif()
@@ -32,9 +48,19 @@ target_link_libraries(main FlimFVM)
 add_executable(wind_tunnel wind_tunnel.cpp)
 target_link_libraries(wind_tunnel FVMeuler FVMimport FVMexport)
 
+# check_quick and check_deep run one suite, check runs both
+foreach(suite quick deep)
+  add_custom_target(
+    check_${suite}
+    COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure -L ${suite}
+    DEPENDS ${suite}_tests
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+    USES_TERMINAL)
+endforeach()
+
 add_custom_target(
   check
   COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure
-  DEPENDS unit_tests
+  DEPENDS quick_tests deep_tests
   WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
   USES_TERMINAL)

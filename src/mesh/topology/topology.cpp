@@ -1,6 +1,8 @@
 #include "topology.hpp"
+#include "mesh/device_mesh.hpp"
 #include "mesh/mesh_items/item_id.hpp"
-#include "mesh/mesh_items/per_item_vector_builder.hpp"
+#include <stdexcept>
+#include <string>
 
 ItemValues<FaceId> Topology::getCellFaces(CellId cellId) {
   return cell_to_faces[cellId];
@@ -14,28 +16,53 @@ ItemValues<NodeId> Topology::getUnorderedFaceNodes(FaceId faceId) const {
   return face_to_nodes[faceId];
 }
 
+// In the functions below, the kernels only read local variables: they cannot
+// use the members of the topology, which are on the host
+
+void Topology::checkIsNot3D(const char *what) const {
+  // A kernel cannot throw, so this has to be checked before
+  const DeviceLists<NodeId> faceNodes = face_to_nodes;
+  size_t mostNodes = 0;
+  Kokkos::parallel_reduce(
+      "Topology::mostFaceNodes", numFaces(),
+      KOKKOS_LAMBDA(const size_t face, size_t &most) {
+        most = Kokkos::max(most, faceNodes.end(face) - faceNodes.begin(face));
+      },
+      Kokkos::Max<size_t>(mostNodes));
+  if (mostNodes > 2)
+    throw std::runtime_error(std::string(what) + " not implemented in 3D");
+}
+
 void Topology::buildCellToNodes() {
-  auto ctn_builder = CellVectorBuilder<NodeId>();
-  for (CellId cellId = 0; cellId < numCells(); cellId++) {
-    std::vector<NodeId> nodes;
-    auto cellFaces = getCellFaces(cellId);
-    for (FaceId faceId : cellFaces) {
-      auto faceNodes = getFaceNodes(cellId, faceId);
-      assert(faceNodes.size <= 2 && "Do not support 3d dimension");
-      auto start = faceNodes.size - 1;
-      for (size_t i = start; i < faceNodes.size; i++)
-        nodes.push_back(faceNodes[i]);
-    }
-    ctn_builder.appendRow(nodes);
-  }
-  cell_to_nodes = CellVector<NodeId>(ctn_builder.build());
+  checkIsNot3D("The nodes of the cells are");
+  // Each face gives its first node, when going around the cell
+  const DeviceLists<FaceId> cellFaces = cell_to_faces;
+  const DeviceLists<NodeId> faceNodes = face_to_nodes;
+  const DeviceView<CellId **> faceCells = toDevice(face_to_cells.data);
+  DeviceView<NodeId *> nodes("cellNodes", cell_to_faces.data.size());
+  Kokkos::parallel_for(
+      "Topology::cellNodes", numCells(), KOKKOS_LAMBDA(const size_t cell) {
+        for (size_t i = cellFaces.begin(cell); i < cellFaces.end(cell); i++) {
+          const size_t face = cellFaces.id(i);
+          const size_t begin = faceNodes.begin(face);
+          const size_t last = faceNodes.end(face) - 1;
+          KOKKOS_ASSERT(last - begin < 2); // 3D is not supported
+          // The nodes of a face are ordered for its first cell
+          nodes(i) = faceNodes.data(faceCells(face, 0) == cell ? begin : last);
+        }
+      });
+  // As many nodes as faces
+  cell_to_nodes = CellVector<NodeId>(cell_to_faces.offsets, toHost(nodes));
+}
+
+const CellVector<NodeId> &Topology::getCellToNodes() {
+  if (cell_to_nodes.size() == 0)
+    buildCellToNodes();
+  return cell_to_nodes;
 }
 
 ItemValues<NodeId> Topology::getCellNodes(CellId cellId) {
-  // Only build once: the assembler keeps pointers to the lists it iterates on
-  if (cell_to_nodes.size() == 0) // TODO: fix cause that should be on GPU
-    buildCellToNodes();
-  return cell_to_nodes[cellId];
+  return getCellToNodes()[cellId];
 }
 
 ItemValues<CellId> Topology::getFaceCells(FaceId faceId) const {
@@ -56,47 +83,77 @@ ItemValues<CellId> Topology::getOppositeCell(CellId cellId,
 }
 
 void Topology::buildCellNeighbours() {
-  auto ctn_builder = CellVectorBuilder<CellId>();
-  for (CellId cellId = 0; cellId < numCells(); cellId++) {
-    std::vector<CellId> neighbours;
-    auto cellFaces = getCellFaces(cellId);
-    for (auto face : cellFaces) {
-      auto cells = getFaceCells(face);
-      if (cells[0] == cellId && cells[1] != EmptyItem)
-        neighbours.push_back(cells[1]);
-      if (cells[1] == cellId)
-        neighbours.push_back(cells[0]);
-    }
-    ctn_builder.appendRow(neighbours);
-  }
-  cell_neighbours = CellVector<CellId>(ctn_builder.build());
+  const DeviceLists<FaceId> cellFaces = cell_to_faces;
+  const DeviceView<CellId **> faceCells = toDevice(face_to_cells.data);
+
+  // The size of each list must be known before filling them in parallel
+  DeviceView<size_t *> offsets("neighbourOffsets", numCells() + 1);
+  size_t total = 0;
+  Kokkos::parallel_scan(
+      "Topology::countNeighbours", numCells(),
+      KOKKOS_LAMBDA(const size_t cell, size_t &sum, const bool isFinal) {
+        for (size_t i = cellFaces.begin(cell); i < cellFaces.end(cell); i++)
+          if (faceCells(cellFaces.id(i), 1) != EmptyItem)
+            sum++;
+        if (isFinal)
+          offsets(cell + 1) = sum;
+      },
+      total);
+
+  DeviceView<CellId *> neighbours("neighbours", total);
+  Kokkos::parallel_for(
+      "Topology::neighbours", numCells(), KOKKOS_LAMBDA(const size_t cell) {
+        size_t position = offsets(cell);
+        for (size_t i = cellFaces.begin(cell); i < cellFaces.end(cell); i++) {
+          const size_t face = cellFaces.id(i);
+          if (faceCells(face, 1) != EmptyItem)
+            neighbours(position++) = faceCells(face, 0) == cell
+                                         ? faceCells(face, 1)
+                                         : faceCells(face, 0);
+        }
+      });
+  cell_neighbours = CellVector<CellId>(toHost(offsets), toHost(neighbours));
+}
+
+const CellVector<CellId> &Topology::getCellNeighbours() {
+  if (cell_neighbours.size() == 0)
+    buildCellNeighbours();
+  return cell_neighbours;
 }
 
 ItemValues<CellId> Topology::getCellNeighbour(CellId cellId) {
-  if (cell_neighbours.size() == 0) // TODO: fix cause that should be on GPU
-    buildCellNeighbours();
-  return cell_neighbours[cellId];
+  return getCellNeighbours()[cellId];
 }
 
 void Topology::buildBoundFaceIds() {
   if (face_to_bound_face && bound_face_to_face)
     return;
-  size_t nbBoundary = 0;
-  face_to_bound_face = std::make_shared<FaceValue<BoundFaceId>>(numFaces());
-  for (FaceId f : faces()) {
-    if (isBoundaryFace(f))
-      nbBoundary++;
-    (*face_to_bound_face)[f] = EmptyItem;
-  }
-  BoundFaceId cur = 0;
-  bound_face_to_face = std::make_shared<BoundFaceValue<FaceId>>(nbBoundary);
-  for (FaceId f : faces()) {
-    if (isBoundaryFace(f)) {
-      (*face_to_bound_face)[f] = cur;
-      (*bound_face_to_face)[cur] = f;
-      cur++;
-    }
-  }
+  // The boundary faces are numbered in the order of the faces
+  const DeviceView<CellId **> faceCells = toDevice(face_to_cells.data);
+  DeviceView<BoundFaceId **> toBoundary("faceToBoundary", numFaces(), 1);
+  size_t amount = 0;
+  Kokkos::parallel_scan(
+      "Topology::numberBoundaryFaces", numFaces(),
+      KOKKOS_LAMBDA(const size_t face, size_t &next, const bool isFinal) {
+        const bool isBoundary = faceCells(face, 1) == EmptyItem;
+        if (isFinal)
+          toBoundary(face, 0) =
+              isBoundary ? BoundFaceId{static_cast<ItemIdBaseType>(next)}
+                         : BoundFaceId{EmptyItem};
+        if (isBoundary)
+          next++;
+      },
+      amount);
+  DeviceView<FaceId **> toFace("boundaryToFace", amount, 1);
+  Kokkos::parallel_for(
+      "Topology::boundaryToFace", numFaces(), KOKKOS_LAMBDA(const size_t face) {
+        const size_t boundary = toBoundary(face, 0);
+        if (boundary != EmptyItem)
+          toFace(boundary, 0) = static_cast<ItemIdBaseType>(face);
+      });
+  face_to_bound_face =
+      std::make_shared<FaceValue<BoundFaceId>>(toHost(toBoundary));
+  bound_face_to_face = std::make_shared<BoundFaceValue<FaceId>>(toHost(toFace));
 };
 
 const FaceValue<BoundFaceId> &Topology::getFaceToBoundFace() {

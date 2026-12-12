@@ -71,6 +71,10 @@ static bool runSteady(WindTunnel &tunnel) {
  * or `steady` to only compute the final flow.
  */
 int main(int argc, char **argv) {
+  // Starts Kokkos, and stops it once everything else is destroyed. It removes
+  // its own options (--kokkos-num-threads=4...) from the arguments.
+  Kokkos::ScopeGuard kokkos(argc, argv);
+
   if (argc < 2 || argc > 5) {
     std::cerr << "Usage: " << argv[0]
               << " <contour.vtu> [mach = 0.5] [angle in degrees = 0] "
@@ -96,7 +100,7 @@ int main(int argc, char **argv) {
       isSuccess = runSteady(tunnel);
     else
       // The speed of the sound is 1
-      runInTime(tunnel, crossings *
+      runInTime(tunnel, 8 * crossings *
                             (options.mesh.upper[0] - options.mesh.lower[0]) /
                             options.mach);
 

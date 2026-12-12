@@ -1,5 +1,5 @@
 #pragma once
-#include "kmock/view.hpp"
+#include "utils/memory.hpp"
 #include <cassert>
 #include <cstdint>
 #include <iomanip>
@@ -7,14 +7,18 @@
 
 class LinearSystemMatrix {
 public:
-  Kokkos::View<double *> knowns;
-  Kokkos::View<double *> coeffs;
-  Kokkos::View<uint32_t *> rows;
-  Kokkos::View<uint32_t *> cols;
+  HostView<double *> knowns;
+  HostView<double *> coeffs;
+  HostView<uint32_t *> rows;
+  HostView<uint32_t *> cols;
 
   LinearSystemMatrix(size_t nbCoeffInMat, size_t nbUnknowns)
-      : knowns(nbUnknowns), coeffs(nbCoeffInMat), rows(nbCoeffInMat),
-        cols(nbCoeffInMat) {};
+      : knowns("knowns", nbUnknowns), coeffs("coeffs", nbCoeffInMat),
+        rows("rows", nbCoeffInMat), cols("cols", nbCoeffInMat) {};
+
+  LinearSystemMatrix(HostView<double *> knowns, HostView<double *> coeffs,
+                     HostView<uint32_t *> rows, HostView<uint32_t *> cols)
+      : knowns(knowns), coeffs(coeffs), rows(rows), cols(cols) {}
 
   void setUnknown(size_t id, double value, uint32_t row, uint32_t col) {
     assert(id < coeffs.size());
@@ -33,7 +37,7 @@ public:
   }
 };
 
-Kokkos::View<double **> toDense(const LinearSystemMatrix &sys, size_t n);
+HostView<double **> toDense(const LinearSystemMatrix &sys, size_t n);
 
 inline std::ostream &operator<<(std::ostream &os,
                                 const LinearSystemMatrix &mat) {
@@ -42,7 +46,7 @@ inline std::ostream &operator<<(std::ostream &os,
   uint32_t n = 0;
   for (size_t i = 0; i < mat.coeffs.size(); ++i)
     n = std::max(n, std::max(mat.rows(i), mat.cols(i)) + 1);
-  Kokkos::View<double **> dense = toDense(mat, n);
+  HostView<double **> dense = toDense(mat, n);
   os << "\nDense matrix:\n";
   for (uint32_t i = 0; i < n; ++i) {
     for (uint32_t j = 0; j < n; ++j)

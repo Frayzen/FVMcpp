@@ -8,17 +8,20 @@
 #include "equation/pde/operators.hpp"
 #include "export/mesh_exporter.hpp"
 #include "mesh/mesh.hpp"
-#include "solver/solver.hpp"
+#include "solver/bicgstab.hpp"
 
 /*
  * Solve laplacian(u) = 0 on the unit square, with u = sin(pi x) on the top side
  * and u = 0 on the others. The result is saved in laplacian.vtu.
  */
-int main() {
+int main(int argc, char **argv) {
+  // Starts Kokkos, and stops it once everything else is destroyed
+  Kokkos::ScopeGuard kokkos(argc, argv);
+
   constexpr double pi = std::numbers::pi;
   const std::string filename = "laplacian.vtu";
 
-  Mesh mesh = createCartesianGrid({0, 0}, {1, 1}, {20, 20});
+  Mesh mesh = createCartesianGrid({0, 0}, {1, 1}, {100, 100});
 
   // y is 1 on the top side and 0 on the bottom one, sin(pi x) is 0 on the left
   // and right ones
@@ -31,7 +34,9 @@ int main() {
   });
 
   LinearSystemMatrix matrix = Assembler(system).assemble(mesh);
-  CellField solution(solve(matrix), 1);
+  const IterativeResult result = solveBiCGStab(matrix);
+  std::cout << "Solved in " << result.iterations << " iterations" << std::endl;
+  CellField solution(result.solution, 1);
 
   // Compare with the exact solution: sin(pi x) sinh(pi y) / sinh(pi)
   CellField exact(mesh.topology.numCells(), 1);

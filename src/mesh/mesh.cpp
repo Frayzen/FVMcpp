@@ -7,69 +7,185 @@
 #include <algorithm>
 #include <map>
 #include <memory>
-#include <stdexcept>
+
+/*
+ * Length, surface... of the polygon made of some nodes. The kernels below are
+ * free functions: a lambda for the GPU cannot be in a private member function,
+ * and would capture `this`, which is on the host.
+ */
+static KOKKOS_FUNCTION double computeVolume(const DeviceView<double **> &coords,
+                                            const DeviceLists<NodeId> &nodes,
+                                            size_t item) {
+  const size_t begin = nodes.begin(item), size = nodes.end(item) - begin;
+  if (size == 1)
+    return 1;
+  if (size == 2)
+    return coordAt(coords, nodes.id(begin))
+        .distance(coordAt(coords, nodes.id(begin + 1)));
+  KOKKOS_ASSERT(coords.extent(1) == 2); // not implemented in 3D
+  double res = 0;
+  for (size_t i = 0; i < size; i++) {
+    const Coord v1 = coordAt(coords, nodes.id(begin + i));
+    const Coord v2 = coordAt(coords, nodes.id(begin + (i + 1) % size));
+    res += v1.x() * v2.y() - v2.x() * v1.y();
+  }
+  return Kokkos::abs(res) * 0.5;
+}
+
+static HostView<double **> computeVolumes(const DeviceView<double **> &coords,
+                                          const DeviceLists<NodeId> &nodes,
+                                          size_t amountItems) {
+  DeviceView<double **> res("volumes", amountItems, 1);
+  Kokkos::parallel_for(
+      "Mesh::volumes", amountItems, KOKKOS_LAMBDA(const size_t item) {
+        res(item, 0) = computeVolume(coords, nodes, item);
+      });
+  return toHost(res);
+}
+
+static HostView<double **>
+computeBarycenters(const DeviceView<double **> &coords,
+                   const DeviceLists<NodeId> &nodes, size_t amountItems) {
+  const size_t dimension = coords.extent(1);
+  DeviceView<double **> res("barycenters", amountItems, dimension);
+  Kokkos::parallel_for(
+      "Mesh::barycenters", amountItems, KOKKOS_LAMBDA(const size_t item) {
+        const size_t begin = nodes.begin(item), end = nodes.end(item);
+        for (size_t d = 0; d < dimension; d++) {
+          double sum = 0;
+          for (size_t i = begin; i < end; i++)
+            sum += coords(nodes.id(i), d);
+          res(item, d) = sum / (end - begin);
+        }
+      });
+  return toHost(res);
+}
+
+// Normal of a face pointing away from bary, its length is the face surface
+static KOKKOS_FUNCTION Coord computeNormal(const DeviceMesh &mesh, size_t face,
+                                           const Coord &bary) {
+  const size_t begin = mesh.faceNodes.begin(face);
+  const Coord first = coordAt(mesh.nodes, mesh.faceNodes.id(begin));
+  if (mesh.faceNodes.end(face) - begin == 1)
+    return (first - bary).normalized();
+  const Coord second = coordAt(mesh.nodes, mesh.faceNodes.id(begin + 1));
+  const Coord along = first - second;
+  Coord res(along.dimension);
+  res.x() = -along.y();
+  res.y() = along.x();
+  if (dot(res, (first + second) / 2 - bary) < 0)
+    res *= -1;
+  return res;
+}
+
+static HostView<double **> computeNormals(const DeviceMesh &mesh,
+                                          size_t amountFaces) {
+  const size_t dimension = mesh.nodes.extent(1);
+  DeviceView<double **> res("normals", amountFaces, dimension);
+  Kokkos::parallel_for(
+      "Mesh::normals", amountFaces, KOKKOS_LAMBDA(const size_t face) {
+        const Coord normal = computeNormal(
+            mesh, face, coordAt(mesh.cellBarycenters, mesh.faceCells(face, 0)));
+        for (size_t d = 0; d < dimension; d++)
+          res(face, d) = normal[d];
+      });
+  return toHost(res);
+}
 
 const CellValue<double> Mesh::cellVolumes() {
-  if (m_cell_volumes)
-    return *m_cell_volumes;
-  m_cell_volumes = std::make_shared<CellValue<double>>(topology.numCells());
-  for (CellId cellId : topology.cells()) {
-    (*m_cell_volumes)[cellId] = _computeVolume(topology.getCellNodes(cellId));
+  if (!m_cell_volumes) {
+    const DeviceMesh mesh = onDevice(MeshCellNodes);
+    m_cell_volumes = std::make_shared<CellValue<double>>(
+        computeVolumes(mesh.nodes, mesh.cellNodes, topology.numCells()));
   }
   return *m_cell_volumes;
 };
 
 const FaceValue<double> Mesh::faceSurfaces() {
-  if (m_face_surface)
-    return *m_face_surface;
-  m_face_surface = std::make_shared<FaceValue<double>>(topology.numFaces());
-  for (FaceId faceId = 0; faceId < topology.numFaces(); faceId++) {
-    (*m_face_surface)[faceId] =
-        _computeVolume(topology.getUnorderedFaceNodes(faceId));
+  if (!m_face_surface) {
+    topology.checkIsNot3D("The surfaces of the faces are");
+    const DeviceMesh mesh = onDevice(0);
+    m_face_surface = std::make_shared<FaceValue<double>>(
+        computeVolumes(mesh.nodes, mesh.faceNodes, topology.numFaces()));
   }
   return *m_face_surface;
 };
 
 const FaceArray<double> Mesh::faceBarycenters() {
-  if (m_face_barycenter)
-    return *m_face_barycenter;
-  m_face_barycenter = std::make_shared<FaceArray<double>>(topology.numFaces(),
-                                                          geometry.dimension);
-  for (FaceId faceId = 0; faceId < topology.numFaces(); faceId++) {
-    auto res = _computeBarycenter(topology.getUnorderedFaceNodes(faceId));
-    for (int i = 0; i < geometry.dimension; i++)
-      (*m_face_barycenter)[faceId][i] = res[i];
+  if (!m_face_barycenter) {
+    const DeviceMesh mesh = onDevice(0);
+    m_face_barycenter = std::make_shared<FaceArray<double>>(
+        computeBarycenters(mesh.nodes, mesh.faceNodes, topology.numFaces()));
   }
   return *m_face_barycenter;
 };
 
 const CellArray<double> Mesh::cellBarycenters() {
-  if (m_cell_barycenter)
-    return *m_cell_barycenter;
-  m_cell_barycenter = std::make_shared<CellArray<double>>(topology.numCells(),
-                                                          geometry.dimension);
-  for (CellId cellId = 0; cellId < topology.numCells(); cellId++) {
-    auto res = _computeBarycenter(topology.getCellNodes(cellId));
-    for (int i = 0; i < geometry.dimension; i++)
-      (*m_cell_barycenter)[cellId][i] = res[i];
+  if (!m_cell_barycenter) {
+    const DeviceMesh mesh = onDevice(MeshCellNodes);
+    m_cell_barycenter = std::make_shared<CellArray<double>>(
+        computeBarycenters(mesh.nodes, mesh.cellNodes, topology.numCells()));
   }
   return *m_cell_barycenter;
 };
 
 const FaceArray<double> Mesh::faceUndirectionnedNormals() {
-  if (m_face_normals)
-    return *m_face_normals;
-  m_face_normals = std::make_shared<FaceArray<double>>(topology.numFaces(),
-                                                       geometry.dimension);
-  for (FaceId faceId = 0; faceId < topology.numFaces(); faceId++) {
-    CellId cellId = topology.getFaceCells(faceId)[0];
-    Coord bary = cellBarycenters()[cellId];
-    auto res = _computeNormal(faceId, bary);
-    for (int i = 0; i < geometry.dimension; i++)
-      (*m_face_normals)[faceId][i] = res[i];
+  if (!m_face_normals) {
+    topology.checkIsNot3D("The normals are");
+    m_face_normals = std::make_shared<FaceArray<double>>(
+        computeNormals(onDevice(MeshCellBarycenters), topology.numFaces()));
   }
   return *m_face_normals;
 };
+
+DeviceMesh Mesh::onDevice(unsigned parts) {
+  if (!m_is_on_device) {
+    m_device.nodes = toDevice(geometry.nodes);
+    m_device.cellFaces = topology.cell_to_faces;
+    m_device.faceNodes = topology.face_to_nodes;
+    m_device.faceCells = toDevice(topology.getFaceToCells().data);
+    m_is_on_device = true;
+  }
+  auto isMissing = [&](MeshPart part) {
+    return (parts & part) && !(m_device_parts & part);
+  };
+  // Some parts are computed from others, so this function may be called again
+  // by the ones below: a part is only marked once it is ready
+  if (isMissing(MeshCellNodes)) {
+    m_device.cellNodes = topology.getCellToNodes();
+    m_device_parts |= MeshCellNodes;
+  }
+  if (isMissing(MeshCellNeighbours)) {
+    m_device.cellNeighbours = topology.getCellNeighbours();
+    m_device_parts |= MeshCellNeighbours;
+  }
+  if (isMissing(MeshBoundaryFaces)) {
+    m_device.faceToBoundary = toDevice(topology.getFaceToBoundFace().data);
+    m_device.boundaryToFace = toDevice(topology.getBoundFaceToFace().data);
+    m_device_parts |= MeshBoundaryFaces;
+  }
+  if (isMissing(MeshCellVolumes)) {
+    m_device.cellVolumes = toDevice(cellVolumes().data);
+    m_device_parts |= MeshCellVolumes;
+  }
+  if (isMissing(MeshFaceSurfaces)) {
+    m_device.faceSurfaces = toDevice(faceSurfaces().data);
+    m_device_parts |= MeshFaceSurfaces;
+  }
+  if (isMissing(MeshCellBarycenters)) {
+    m_device.cellBarycenters = toDevice(cellBarycenters().data);
+    m_device_parts |= MeshCellBarycenters;
+  }
+  if (isMissing(MeshFaceBarycenters)) {
+    m_device.faceBarycenters = toDevice(faceBarycenters().data);
+    m_device_parts |= MeshFaceBarycenters;
+  }
+  if (isMissing(MeshFaceNormals)) {
+    m_device.faceNormals = toDevice(faceUndirectionnedNormals().data);
+    m_device_parts |= MeshFaceNormals;
+  }
+  return m_device;
+}
 
 const Coord Mesh::faceNormal(const CellId &cellId, const FaceId &faceId) {
   auto normal = Coord(faceUndirectionnedNormals()[faceId]);
@@ -101,52 +217,6 @@ double Mesh::distanceAcross(const CellId &cellId, const FaceId &faceId) {
   if (opposite.size == 0)
     return from.distance(faceBarycenters()[faceId]);
   return from.distance(cellBarycenters()[opposite[0]]);
-}
-
-Coord Mesh::_computeNormal(FaceId faceId, Coord bary) const {
-  auto nodes = topology.getUnorderedFaceNodes(faceId);
-  auto firstCoord = Coord(geometry[nodes[0]]);
-  switch (nodes.size) {
-  case 1:
-    return (firstCoord - bary).normalized();
-  case 2: {
-    auto secondCoord = geometry[nodes[1]];
-    auto faceVec = firstCoord - secondCoord;
-    auto center = (firstCoord + secondCoord) / 2;
-    auto xval = faceVec.x();
-    faceVec.x() = -faceVec.y();
-    faceVec.y() = xval;
-    if (dot(faceVec, center - bary) < 0)
-      faceVec *= -1;
-    return faceVec;
-  }
-  default:
-    throw std::runtime_error("3D normals are not implemented");
-  }
-}
-
-double Mesh::_computeVolume(ItemValues<NodeId> nodes) const {
-  double res = 0.0;
-  if (nodes.size == 1)
-    return 1;
-  if (nodes.size == 2)
-    return Coord(geometry[nodes[0]]).distance(geometry[nodes[1]]);
-  assert(geometry.dimension == Dimension::two);
-  for (size_t i = 0; i < nodes.size; ++i) {
-    const Coord v1(geometry[nodes[i]]);
-    const Coord v2(geometry[nodes[(i + 1) % nodes.size]]);
-    res += (v1.x() * v2.y() - v2.x() * v1.y());
-  }
-  return std::abs(res) * 0.5;
-}
-
-Coord Mesh::_computeBarycenter(ItemValues<NodeId> nodes) const {
-  Coord res(geometry.dimension);
-  for (auto node : nodes) {
-    auto add = Coord(geometry[node]);
-    res += add;
-  }
-  return res / nodes.size;
 }
 
 Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,

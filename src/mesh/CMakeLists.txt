@@ -7,5 +7,4 @@ fvm_add_library(
   topology/topology.cpp
   topology/topology_builder.cpp
   DEPENDS
-  kmock
   utils)

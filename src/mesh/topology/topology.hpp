@@ -48,6 +48,10 @@ public:
     }
   }
 
+  // Throws std::runtime_error if the faces have more than 2 nodes: what is
+  // computed from the shape of the items is not implemented in 3D
+  void checkIsNot3D(const char *what) const;
+
   void buildCellToNodes();
   void buildCellNeighbours();
   void buildBoundFaceIds();
@@ -65,6 +69,11 @@ public:
   ItemValues<BoundFaceId> getFaceBoundFace(FaceId faceId);
 
   bool isBoundaryFace(FaceId faceId) const;
+  // Built the first time they are requested
+  const CellVector<NodeId> &getCellToNodes();
+  const CellVector<CellId> &getCellNeighbours();
+  // EmptyItem is the second cell of a boundary face
+  const FaceArray<CellId> &getFaceToCells() const { return face_to_cells; }
   const FaceValue<BoundFaceId> &getFaceToBoundFace();
   const BoundFaceValue<FaceId> &getBoundFaceToFace();
   size_t numBoundaryFaces();

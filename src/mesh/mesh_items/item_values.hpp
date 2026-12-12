@@ -1,13 +1,13 @@
 #pragma once
-#include "kmock/view.hpp"
+#include "utils/memory.hpp"
 #include "utils/ordered_iterator.hpp"
 #include "utils/view_iterator.hpp"
 #include <cstddef>
 
 template <typename DataType> class ItemValues {
 public:
-  ItemValues(Kokkos::View<DataType *> view) : view(view), size(view.size()) {};
-  using view_type = Kokkos::View<DataType *>;
+  ItemValues(HostView<DataType *> view) : view(view), size(view.size()) {};
+  using view_type = HostView<DataType *>;
   using iterator = ViewIterator<view_type>;
 
   view_type view;
@@ -31,15 +31,13 @@ public:
       : ItemValues<DataType>(array), reversed(reversed) {}
   iterator begin() const {
     if (reversed)
-      return {this->view + this->size - 1, -1};
-
-    return {this->view, +1};
+      return {this->view, static_cast<int>(this->size) - 1, -1};
+    return {this->view, 0, +1};
   }
   iterator end() const {
     if (reversed)
-      return {this->view - 1, -1}; // sentinel
-
-    return {this->view + this->size, +1};
+      return {this->view, -1, -1};
+    return {this->view, static_cast<int>(this->size), +1};
   }
   DataType &operator[](size_t id) const {
     if (reversed)

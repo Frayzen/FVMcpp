@@ -1,4 +1,5 @@
 #pragma once
+#include "utils/memory.hpp"
 #include <cstdint>
 class Dimension {
 private:
@@ -10,10 +11,11 @@ private:
   Value val;
 
 public:
-  Dimension(int v) : val(static_cast<Value>(v)) {}
+  KOKKOS_FUNCTION Dimension(int v) : val(static_cast<Value>(v)) {}
 
-  operator uint8_t() const { return val; }
+  KOKKOS_FUNCTION operator uint8_t() const { return val; }
 
+  // Only on the host
   static const Dimension one;
   static const Dimension two;
   static const Dimension three;

@@ -3,6 +3,7 @@
 == Build
 
 You need CMake, a C++20 compiler and:
+- Kokkos 5, to run the computations in parallel. The place where they run (OpenMP, GPU...) is chosen when Kokkos itself is built.
 - Eigen 3, to solve the linear systems
 - VTK 9, to export the results
 - Catch2 v3, which is only used by the tests but that CMake looks for when configuring
@@ -12,9 +13,12 @@ On Arch Linux, CMake may warn that `FastFloat` has an incompatible version. This
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
-./build/main                           # the example of main.cpp
-cmake --build build --target check     # the tests
+./build/main                               # the example of main.cpp
+cmake --build build --target check_quick   # the fast tests
+cmake --build build --target check         # all the tests
 ```
+
+The programs use all the cores. To choose how many: `OMP_NUM_THREADS=4 ./build/main`.
 
 To build this documentation: `typst compile doc/main.typ`.
 
@@ -35,7 +39,9 @@ Its solution is $u = sin(pi x) sin(pi y)$, so the result can be checked.
 #include <iostream>
 #include <numbers>
 
-int main() {
+int main(int argc, char **argv) {
+  // Starts Kokkos. Everything else must be created after it.
+  Kokkos::ScopeGuard kokkos(argc, argv);
   constexpr double pi = std::numbers::pi;
 
   // 1. The mesh: from (0, 0) to (1, 1), with 20 x 20 cells
@@ -87,6 +93,8 @@ A `LinearSystemMatrix` can be printed with `std::cout << matrix`. This writes th
 
 - _Writing equations_ describes everything that can be used in a lambda.
 - _Fields and boundary conditions_ covers coefficients that vary in space, Dirichlet and Neumann.
+- _Solving the system_ compares the two solvers: the one used above is slow on large meshes.
 - _Exporting the results_ explains how to visualise a field or a solution.
 - _Wind tunnel_ computes the flow of the air around an airfoil.
 - _How it works_ is for those who want to modify the library.
+- _Parallel and GPU_ explains how to write code that also runs on a GPU.

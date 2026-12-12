@@ -1,4 +1,5 @@
 #pragma once
+#include "mesh/device_mesh.hpp"
 #include "mesh/geometry.hpp"
 #include "mesh/mesh_items/per_item_value.hpp"
 #include "mesh/topology/topology.hpp"
@@ -16,11 +17,10 @@ private:
 
   std::shared_ptr<FaceArray<double>> m_face_normals;
 
-  // Normal pointing away from bary, its length is the face surface
-  Coord _computeNormal(FaceId faceId, Coord bary) const;
-
-  double _computeVolume(ItemValues<NodeId> nodes) const;
-  Coord _computeBarycenter(ItemValues<NodeId> nodes) const;
+  // The parts that were already sent to the device
+  DeviceMesh m_device;
+  unsigned m_device_parts = 0;
+  bool m_is_on_device = false;
 
 public:
   Geometry geometry;
@@ -34,6 +34,15 @@ public:
   }
 
   const Dimension dimension() const { return geometry.dimension; }
+
+  /*
+   * The mesh for the kernels, with the given MeshPart. They are computed and
+   * sent to the device the first time they are requested.
+   *
+   * Like for the functions below, the result is kept: the mesh must not be
+   * modified once it has been used.
+   */
+  DeviceMesh onDevice(unsigned parts);
 
   const CellValue<double> cellVolumes();
   const FaceValue<double> faceSurfaces();

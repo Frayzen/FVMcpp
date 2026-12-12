@@ -1,21 +1,22 @@
 #pragma once
 
-#include "kmock/view.hpp"
 #include "mesh/coord.hpp"
 #include "mesh/dimension.hpp"
 #include "mesh/mesh_items/item_id.hpp"
+#include "utils/memory.hpp"
 #include <cassert>
 
 class Geometry {
 public:
   const Dimension dimension;
 
-  Kokkos::View<double **> nodes;
+  HostView<double **> nodes;
 
   Geometry(const size_t nbNode, Dimension dimension)
-      : dimension(dimension), nodes(nbNode, static_cast<size_t>(dimension)) {};
+      : dimension(dimension),
+        nodes("nodes", nbNode, static_cast<size_t>(dimension)) {};
 
-  Kokkos::View<double *> operator[](NodeId nodeId) const {
+  HostView<double *> operator[](NodeId nodeId) const {
     return Kokkos::subview(nodes, static_cast<size_t>(nodeId), Kokkos::ALL());
   }
 

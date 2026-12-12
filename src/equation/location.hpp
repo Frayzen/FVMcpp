@@ -1,5 +1,7 @@
 #pragma once
 
+#include "utils/memory.hpp"
+
 #include <ostream>
 #include <sstream>
 #include <string>
@@ -10,7 +12,7 @@ enum Location : char {
   LocationBoundFace,
 };
 
-constexpr inline int combine(Location a, Location b) {
+KOKKOS_INLINE_FUNCTION constexpr int combine(Location a, Location b) {
   return (static_cast<int>(a) << 8) | static_cast<int>(b);
 }
 

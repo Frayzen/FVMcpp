@@ -5,6 +5,7 @@ fvm_add_library(
   time_series_exporter.cpp
   DEPENDS
   mesh
+  utils
   PRIVATE_LIBRARIES
   VTK::CommonCore
   VTK::CommonDataModel
