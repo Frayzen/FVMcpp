@@ -1,7 +1,7 @@
 #include "ast_operators.hpp"
 #include "equation/ast/ast_sum.hpp"
 #include "equation/ast/ast_values.hpp"
-#include <iostream>
+#include "equation/check.hpp"
 
 static bool isZero(const ASTPtr &n) {
   auto s = n->checkType<ASTScalar>();
@@ -50,7 +50,14 @@ ASTPtr foldConstants(std::vector<ASTPtr> operands, double identity,
   return std::make_shared<NodeType>(std::move(rest));
 }
 
+// CHECK: an empty ASTPtr (e.g. default constructed) cannot be an operand
+static void checkOperands(const ASTPtr &left, const ASTPtr &right) {
+  checkEquation(left != nullptr && right != nullptr,
+                "an operand is an empty expression");
+}
+
 ASTPtr operator+(ASTPtr left, ASTPtr right) {
+  checkOperands(left, right);
   if (isZero(left))
     return right;
   if (isZero(right))
@@ -68,6 +75,7 @@ ASTPtr operator+(ASTPtr left, ASTPtr right) {
 }
 
 ASTPtr operator*(ASTPtr left, ASTPtr right) {
+  checkOperands(left, right);
   if (isZero(left) || isZero(right))
     return std::make_shared<ASTScalar>(0);
   if (isOne(left))
@@ -80,9 +88,10 @@ ASTPtr operator*(ASTPtr left, ASTPtr right) {
     if (auto rScal = right->checkType<ASTScalar>())
       return std::make_shared<ASTScalar>(lScal->scalar * rScal->scalar);
     else if (right->checkType<ASTSum>()) {
-      auto child = right->getChildren()[0]->copy();
-      right->getChildren()[0] = left * child;
-      return right;
+      // Work on a copy, the sum may be used elsewhere in the equation
+      auto res = right->copy();
+      res->getChildren()[0] = left * res->getChildren()[0];
+      return res;
     }
   }
 

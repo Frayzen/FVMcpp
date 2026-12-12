@@ -32,7 +32,8 @@ void Topology::buildCellToNodes() {
 }
 
 ItemValues<NodeId> Topology::getCellNodes(CellId cellId) {
-  if (cell_to_nodes.size() != 0) // TODO: fix cause that should be on GPU
+  // Only build once: the assembler keeps pointers to the lists it iterates on
+  if (cell_to_nodes.size() == 0) // TODO: fix cause that should be on GPU
     buildCellToNodes();
   return cell_to_nodes[cellId];
 }
@@ -40,6 +41,17 @@ ItemValues<NodeId> Topology::getCellNodes(CellId cellId) {
 ItemValues<CellId> Topology::getFaceCells(FaceId faceId) const {
   auto res = face_to_cells[faceId];
   res.size = (res[1] == EmptyItem) ? 1 : 2;
+  return res;
+}
+
+ItemValues<CellId> Topology::getOppositeCell(CellId cellId,
+                                             FaceId faceId) const {
+  auto cells = face_to_cells[faceId];
+  assert(cells[0] == cellId || cells[1] == cellId);
+  const size_t position = cells[0] == cellId ? 1 : 0;
+  ItemValues<CellId> res(
+      Kokkos::subview(cells.view, Kokkos::pair(position, position + 1)));
+  res.size = (res[0] == EmptyItem) ? 0 : 1;
   return res;
 }
 
@@ -61,7 +73,7 @@ void Topology::buildCellNeighbours() {
 }
 
 ItemValues<CellId> Topology::getCellNeighbour(CellId cellId) {
-  if (cell_neighbours.size() != 0) // TODO: fix cause that should be on GPU
+  if (cell_neighbours.size() == 0) // TODO: fix cause that should be on GPU
     buildCellNeighbours();
   return cell_neighbours[cellId];
 }
@@ -94,6 +106,14 @@ const FaceValue<BoundFaceId> &Topology::getFaceToBoundFace() {
 const BoundFaceValue<FaceId> &Topology::getBoundFaceToFace() {
   buildBoundFaceIds();
   return *bound_face_to_face;
+}
+
+ItemValues<BoundFaceId> Topology::getFaceBoundFace(FaceId faceId) {
+  buildBoundFaceIds();
+  ItemValues<BoundFaceId> res(Kokkos::subview(
+      face_to_bound_face->data, static_cast<size_t>(faceId), Kokkos::ALL));
+  res.size = isBoundaryFace(faceId) ? 1 : 0;
+  return res;
 }
 
 bool Topology::isBoundaryFace(FaceId f) const {

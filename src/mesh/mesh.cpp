@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <map>
 #include <memory>
+#include <stdexcept>
 
 const CellValue<double> Mesh::cellVolumes() {
   if (m_cell_volumes)
@@ -70,7 +71,7 @@ const FaceArray<double> Mesh::faceUndirectionnedNormals() {
   return *m_face_normals;
 };
 
-const Coord Mesh::faceNormal(const CellId &cellId, FaceId &faceId) {
+const Coord Mesh::faceNormal(const CellId &cellId, const FaceId &faceId) {
   auto normal = Coord(faceUndirectionnedNormals()[faceId]);
   auto faceCells = topology.getFaceCells(faceId);
   assert(faceCells[0] == cellId || faceCells[1] == cellId);
@@ -78,12 +79,36 @@ const Coord Mesh::faceNormal(const CellId &cellId, FaceId &faceId) {
   return normal * coeff;
 }
 
+const Coord Mesh::nodeNormal(const CellId &cellId, const NodeId &nodeId) {
+  Coord res(geometry.dimension);
+  [[maybe_unused]] bool isAttached = false;
+  for (FaceId faceId : topology.getCellFaces(cellId)) {
+    auto faceNodes = topology.getUnorderedFaceNodes(faceId);
+    for (NodeId faceNode : faceNodes) {
+      if (faceNode != nodeId)
+        continue;
+      res += faceNormal(cellId, faceId) / faceNodes.size;
+      isAttached = true;
+    }
+  }
+  assert(isAttached && "The node does not belong to the cell");
+  return res;
+}
+
+double Mesh::distanceAcross(const CellId &cellId, const FaceId &faceId) {
+  const Coord from = cellBarycenters()[cellId];
+  auto opposite = topology.getOppositeCell(cellId, faceId);
+  if (opposite.size == 0)
+    return from.distance(faceBarycenters()[faceId]);
+  return from.distance(cellBarycenters()[opposite[0]]);
+}
+
 Coord Mesh::_computeNormal(FaceId faceId, Coord bary) const {
   auto nodes = topology.getUnorderedFaceNodes(faceId);
   auto firstCoord = Coord(geometry[nodes[0]]);
   switch (nodes.size) {
   case 1:
-    return firstCoord - bary;
+    return (firstCoord - bary).normalized();
   case 2: {
     auto secondCoord = geometry[nodes[1]];
     auto faceVec = firstCoord - secondCoord;
@@ -91,12 +116,12 @@ Coord Mesh::_computeNormal(FaceId faceId, Coord bary) const {
     auto xval = faceVec.x();
     faceVec.x() = -faceVec.y();
     faceVec.y() = xval;
-    if (dot(faceVec, bary - center) < 0)
+    if (dot(faceVec, center - bary) < 0)
       faceVec *= -1;
     return faceVec;
   }
   default:
-    assert(false && "3d not implemented");
+    throw std::runtime_error("3D normals are not implemented");
   }
 }
 

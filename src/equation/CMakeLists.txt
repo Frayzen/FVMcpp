@@ -1,0 +1,14 @@
+fvm_add_library(
+  equation
+  SOURCES
+  ast/ast.cpp
+  ast/ast_operators.cpp
+  ast/ast_sum.cpp
+  ast/ast_values.cpp
+  pde/pde.cpp
+  pde/validate.cpp
+  rpn/rpn.cpp
+  rpn/rpn_stats.cpp
+  DEPENDS
+  kmock
+  mesh)

@@ -59,6 +59,10 @@ public:
   ItemValues<CellId> getFaceCells(FaceId faceId) const;
   ItemValues<CellId> getCellNeighbour(CellId cellId);
   size_t amountCellNeighbour(CellId cellId);
+  // The cell on the other side of the face, empty if it is a boundary face
+  ItemValues<CellId> getOppositeCell(CellId cellId, FaceId faceId) const;
+  // The face as a boundary face, empty if it is not on the boundary
+  ItemValues<BoundFaceId> getFaceBoundFace(FaceId faceId);
 
   bool isBoundaryFace(FaceId faceId) const;
   const FaceValue<BoundFaceId> &getFaceToBoundFace();

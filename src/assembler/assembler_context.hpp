@@ -1,7 +1,7 @@
 #pragma once
 
-#include "assembler/index.hpp"
-#include "equation/rpn/rpn_node.hpp"
+#include "equation/index.hpp"
+#include "equation/rpn/rpn.hpp"
 #include "kmock/view.hpp"
 #include "mesh/mesh.hpp"
 
@@ -18,5 +18,7 @@ struct AssemblerContext {
   size_t amountRootNodeItems;
   Location rootLocation;
   Kokkos::View<RPNNode *> rpnNodes;
+  std::vector<RPNField> fields;
   Kokkos::View<AssemblerIterator **> iterators;
+  Kokkos::View<double **> stacks;
 };

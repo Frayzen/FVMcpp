@@ -25,9 +25,11 @@ public:
     cols(id) = col;
   }
 
-  void setKnown(size_t id, double value) {
+  // A row can have several known terms (one per item of a sum for example), so
+  // they are accumulated. The views are zero initialized.
+  void addKnown(size_t id, double value) {
     assert(id < knowns.size());
-    knowns(id) = value;
+    knowns(id) += value;
   }
 };
 

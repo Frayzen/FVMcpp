@@ -1,0 +1,11 @@
+fvm_add_library(
+  mesh
+  SOURCES
+  airfoil_tunnel.cpp
+  dimension.cpp
+  mesh.cpp
+  topology/topology.cpp
+  topology/topology_builder.cpp
+  DEPENDS
+  kmock
+  utils)

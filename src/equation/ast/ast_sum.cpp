@@ -1,7 +1,7 @@
 #include "ast_sum.hpp"
 
 ASTPtr ASTSet::copy() const {
-  return std::make_shared<ASTSet>(sourceIndex, createdIndex);
+  return std::make_shared<ASTSet>(sourceIndex, createdIndex, faceIndex);
 }
 
 ASTPtr ASTSum::copy() const {

@@ -29,6 +29,7 @@ public:
   IndexValue getIndex(size_t indexId);
   Location getIndexLocation(size_t indexId);
   size_t getAmountValuesIndex(size_t indexId);
-  void beginSum(RPNNode &node);
+  // Returns false if there is nothing to sum, the body must then be skipped
+  bool beginSum(RPNNode &node);
   EndSumBehavior endSum(RPNNode &node);
 };

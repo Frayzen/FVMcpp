@@ -16,6 +16,7 @@ private:
 
   std::shared_ptr<FaceArray<double>> m_face_normals;
 
+  // Normal pointing away from bary, its length is the face surface
   Coord _computeNormal(FaceId faceId, Coord bary) const;
 
   double _computeVolume(ItemValues<NodeId> nodes) const;
@@ -41,7 +42,18 @@ public:
   const FaceArray<double> faceBarycenters();
 
   const FaceArray<double> faceUndirectionnedNormals();
-  const Coord faceNormal(const CellId &cellId, FaceId &faceId);
+
+  // Outward normal of a face of the cell, its length is the face surface
+  const Coord faceNormal(const CellId &cellId, const FaceId &faceId);
+
+  // Outward normal of the cell at one of its nodes. Each face of the cell
+  // shares its normal equally between its nodes: in 2D, this is the sum of the
+  // normals of the 2 faces attached to the node, divided by 2.
+  const Coord nodeNormal(const CellId &cellId, const NodeId &nodeId);
+
+  // Distance between the barycenters of the cells on each side of the face, or
+  // to the barycenter of the face itself if it is on the boundary
+  double distanceAcross(const CellId &cellId, const FaceId &faceId);
 };
 
 Mesh createCartesianGrid(std::vector<double> from, std::vector<double> to,

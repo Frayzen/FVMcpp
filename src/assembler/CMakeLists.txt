@@ -1,0 +1,12 @@
+fvm_add_library(
+  assembler
+  SOURCES
+  assembler.cpp
+  contributor.cpp
+  iterator_manager.cpp
+  stack_manager.cpp
+  DEPENDS
+  equation
+  kmock
+  matrix
+  mesh)

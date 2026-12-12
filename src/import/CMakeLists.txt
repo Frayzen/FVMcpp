@@ -1,0 +1,10 @@
+fvm_add_library(
+  import
+  SOURCES
+  contour_reader.cpp
+  DEPENDS
+  mesh
+  PRIVATE_LIBRARIES
+  VTK::CommonCore
+  VTK::CommonDataModel
+  VTK::IOXML)

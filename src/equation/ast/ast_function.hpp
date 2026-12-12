@@ -22,6 +22,26 @@ public:
 };
 inline ASTPtr sin(ASTPtr ptr) { return std::make_shared<ASTSin>(ptr); }
 
+// 1 / child, see operator/
+class ASTInverse : public ASTFunction {
+public:
+  ASTInverse(ASTPtr ptr) { children.push_back(ptr); }
+
+  std::ostream &print(std::ostream &os) const override {
+    return os << "Inverse";
+  }
+
+  ASTPtr copy() const override {
+    return std::make_shared<ASTInverse>(getChildren()[0]->copy());
+  }
+
+  RPN makeRPN() const override {
+    RPN res = children[0]->makeRPN();
+    res.append(RPNNode(RPNTypeInverse));
+    return res;
+  }
+};
+
 class ASTCos : public ASTFunction {
 public:
   ASTCos(ASTPtr ptr) { children.push_back(ptr); }

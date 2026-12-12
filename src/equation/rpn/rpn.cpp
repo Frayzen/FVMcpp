@@ -7,8 +7,12 @@
 #include <stack>
 
 void RPN::append(const RPN &other) {
-  for (auto c : other.nodes)
+  for (auto c : other.nodes) {
+    if (c.type == RPNTypeField)
+      c.data.dataField.fieldId += fields.size();
     nodes.push_back(c);
+  }
+  fields.insert(fields.end(), other.fields.begin(), other.fields.end());
 }
 
 static std::string toString(const RPNNode &node) {
@@ -24,23 +28,45 @@ static std::string toString(const RPNNode &node) {
     oss << "+";
     break;
   case RPNTypeSumBegin:
-    oss << "Sum Begin (create: " << (size_t)node.data.dataSumBegin.createIndex
+    oss << "Sum Begin (create: " << (size_t)node.data.dataSumBegin.createSlot
         << " | loc: " << node.data.dataSumBegin.location
-        << " | source: " << (size_t)node.data.dataSumBegin.sourceIndexRef
-        << ")";
+        << " | source: " << (size_t)node.data.dataSumBegin.sourceSlot;
+    if (node.data.dataSumBegin.isAcrossFace)
+      oss << " | across: " << (size_t)node.data.dataSumBegin.faceSlot;
+    oss << ")";
     break;
   case RPNTypeSumEnd:
-    oss << "Sum End (create: " << (size_t)node.data.dataSumEnd.createIndex
+    oss << "Sum End (create: " << (size_t)node.data.dataSumEnd.createSlot
         << " | amountChildren " << (size_t)node.data.dataSumEnd.amountChildren
         << ")";
     break;
   case RPNTypeUnknown:
-    oss << "Unknown (index: " << (size_t)node.data.dataUnknown.indexRef
+    oss << "Unknown (index: " << (size_t)node.data.dataUnknown.indexSlot
         << " | row: " << node.data.dataUnknown.unknownRow << ")";
     break;
   case RPNTypeMeshVolume:
-    oss << "MeshVolume (index: " << (size_t)node.data.dataUnknown.indexRef
-        << ")";
+    oss << "MeshVolume (index: " << (size_t)node.data.indexSlot << ")";
+    break;
+  case RPNTypeMeshNormal:
+    oss << "MeshNormal (cell: " << (size_t)node.data.dataNormal.cellSlot
+        << " | other: " << (size_t)node.data.dataNormal.otherSlot
+        << " | component: " << (size_t)node.data.dataNormal.component << ")";
+    break;
+  case RPNTypeMeshDistance:
+    oss << "MeshDistance (cell: " << (size_t)node.data.dataDistance.cellSlot
+        << " | face: " << (size_t)node.data.dataDistance.faceSlot << ")";
+    break;
+  case RPNTypeMeshPosition:
+    oss << "MeshPosition (index: " << (size_t)node.data.dataPosition.indexSlot
+        << " | component: " << (size_t)node.data.dataPosition.component << ")";
+    break;
+  case RPNTypeField:
+    oss << "Field (id: " << node.data.dataField.fieldId
+        << " | index: " << (size_t)node.data.dataField.indexSlot
+        << " | row: " << node.data.dataField.row << ")";
+    break;
+  case RPNTypeInverse:
+    oss << "Inverse";
     break;
   case RPNTypeSin:
     oss << "Sin";
@@ -119,48 +145,63 @@ std::ostream &operator<<(std::ostream &os, RPN &rpn) {
   return os;
 }
 
-void updateRPNTreeIds(RPNTreeNode &tree, std::map<uint8_t, uint8_t> &oldToNewId,
-                      uint8_t curIndex = 0) {
+static void updateRPNTreeIds(RPNTreeNode &tree,
+                             std::map<IndexSlot, IndexSlot> &oldToNewId,
+                             IndexSlot curIndex = 0) {
   if (tree.node->type == RPNTypeSumEnd) {
     curIndex++;
     auto &data = tree.node->data.dataSumEnd;
-    oldToNewId[data.createIndex] = curIndex;
-    data.createIndex = curIndex;
+    oldToNewId[data.createSlot] = curIndex;
+    data.createSlot = curIndex;
   }
   if (tree.node->type == RPNTypeSumBegin) {
     RPNDataSumBegin &data = tree.node->data.dataSumBegin;
-    data.sourceIndexRef = oldToNewId[data.sourceIndexRef];
-    data.createIndex = oldToNewId[data.createIndex];
+    data.sourceSlot = oldToNewId.at(data.sourceSlot);
+    data.createSlot = oldToNewId.at(data.createSlot);
+    if (data.isAcrossFace)
+      data.faceSlot = oldToNewId.at(data.faceSlot);
   }
   if (tree.node->type == RPNTypeUnknown) {
     auto &data = tree.node->data.dataUnknown;
-    data.indexRef = oldToNewId[data.indexRef];
+    data.indexSlot = oldToNewId.at(data.indexSlot);
+  }
+  if (tree.node->type == RPNTypeMeshVolume)
+    tree.node->data.indexSlot = oldToNewId.at(tree.node->data.indexSlot);
+  if (tree.node->type == RPNTypeMeshNormal) {
+    auto &data = tree.node->data.dataNormal;
+    data.cellSlot = oldToNewId.at(data.cellSlot);
+    data.otherSlot = oldToNewId.at(data.otherSlot);
+  }
+  if (tree.node->type == RPNTypeMeshDistance) {
+    auto &data = tree.node->data.dataDistance;
+    data.cellSlot = oldToNewId.at(data.cellSlot);
+    data.faceSlot = oldToNewId.at(data.faceSlot);
+  }
+  if (tree.node->type == RPNTypeMeshPosition) {
+    auto &data = tree.node->data.dataPosition;
+    data.indexSlot = oldToNewId.at(data.indexSlot);
+  }
+  if (tree.node->type == RPNTypeField) {
+    auto &data = tree.node->data.dataField;
+    data.indexSlot = oldToNewId.at(data.indexSlot);
   }
   for (auto c : tree.children) {
     updateRPNTreeIds(*c, oldToNewId, curIndex);
   }
 }
 
-void updateRPNIds(RPN &rpn) {
+void updateRPNIds(RPN &rpn, IndexSlot rootSlot) {
   for (auto tree : rpn.buildTrees()) {
-    std::map<uint8_t, uint8_t> oldToNewId;
+    std::map<IndexSlot, IndexSlot> oldToNewId{{rootSlot, 0}};
     updateRPNTreeIds(*tree, oldToNewId);
   }
 }
 
-Kokkos::View<RPNNode *> linearize(std::vector<RPN> rpns) {
-  size_t amount = 0;
-  for (auto rpn : rpns)
-    amount += rpn.nodes.size();
-  amount += rpns.size();
-  Kokkos::View<RPNNode *> res(amount);
-  size_t i = 0;
-  for (auto rpn : rpns) {
-    for (auto node : rpn.nodes) {
-      res(i++) = node;
-    }
-    res(i++) = RPNNode(RPNTypeNewRow);
+RPN linearize(const std::vector<RPN> &rpns) {
+  RPN res;
+  for (const RPN &rpn : rpns) {
+    res.append(rpn);
+    res.append(RPNNode(RPNTypeNewRow));
   }
-  assert(i == amount);
   return res;
 }

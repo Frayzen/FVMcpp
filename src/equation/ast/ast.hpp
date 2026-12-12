@@ -1,9 +1,6 @@
 #pragma once
 
-#include "equation/location.hpp"
 #include "equation/rpn/rpn.hpp"
-#include <cassert>
-#include <cstdint>
 #include <functional>
 #include <memory>
 #include <ostream>
@@ -63,38 +60,3 @@ public:
   using Visitor = std::function<bool(AST &)>;
   void dfsPreOrder(Visitor &&visitor);
 };
-
-class ASTIndex : public AST {
-public:
-  const uint8_t value;
-  const Location location;
-  static uint8_t nextIndex;
-
-  ASTIndex(Location type) : value(nextIndex++), location(type) {}
-  ASTIndex(Location type, uint8_t value) : value(value), location(type) {}
-
-  friend class AST;
-  friend class MeshArithmetic;
-
-  std::ostream &print(std::ostream &os) const override {
-    return os << "ASTIndex(" << (size_t)value << " at " << location << ")";
-  }
-
-  ASTPtr copy() const override {
-    return std::make_shared<ASTIndex>(location, value);
-  }
-
-  RPN makeRPN() const override {
-    assert(false && "Cannot make ASTIndex RPN");
-    return RPN{};
-  }
-
-  ASTPtr leftMultiplyWithMat(ASTMatrix &) override {
-    assert(false && "An ASTIndex cannot be multiplied");
-  }
-
-  ASTPtr additionMat(ASTMatrix &) override {
-    assert(false && "An ASTIndex cannot be added");
-  }
-};
-inline uint8_t ASTIndex::nextIndex = 0;

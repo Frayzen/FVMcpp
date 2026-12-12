@@ -1,9 +1,4 @@
-#include "assembler/assembler.hpp"
-#include "matrix/equation_matrix_set.hpp"
-#include "mesh/mesh.hpp"
-#include "pde/symbols.hpp"
-#include <catch2/catch_approx.hpp>
-#include <catch2/catch_test_macros.hpp>
+#include "utils.hpp"
 
 struct StencilRes {
   double self = 0;
@@ -12,80 +7,66 @@ struct StencilRes {
   double right = 0;
 };
 
-void checkRes(std::initializer_list<StencilRes> stencil_initializer,
-              EquationMatrixSet final_view) {
-  std::vector stencils(stencil_initializer);
-  REQUIRE(stencils.size() ==
-          static_cast<size_t>(final_view.cols() * final_view.rows()));
-  int cur = 0;
-  REQUIRE(final_view.size() == 1);
-  auto mat = final_view[0];
-  for (size_t i = 0; i < final_view.rows(); i++) {
-    for (size_t j = 0; j < final_view.cols(); j++) {
-      auto eq = mat(i, j);
-      auto stencil = stencils[cur++];
-      REQUIRE(eq.constant() == Catch::Approx(stencil.constant));
-      REQUIRE(eq.selfOr(0.0) == Catch::Approx(stencil.self));
-      REQUIRE(eq.neighborOr(0, 0.0) == Catch::Approx(stencil.left));
-      REQUIRE(eq.neighborOr(1, 0.0) == Catch::Approx(stencil.right));
+// Check the rows of the interior cell of a 1D mesh of 3 cells, with one stencil
+// per row of the unknown. The rows of the unknown must not be coupled.
+static void checkRes(const std::vector<StencilRes> &stencils,
+                     const LinearSystemMatrix &sys) {
+  const size_t size = stencils.size();
+  REQUIRE(sys.knowns.size() == 3 * size);
+  auto dense = toDense(sys, 3 * size);
+  for (size_t i = 0; i < size; i++) {
+    const size_t row = size + i;
+    const auto &stencil = stencils[i];
+    INFO("row " << i << " of the unknown");
+    // The constant is moved to the right hand side
+    REQUIRE(sys.knowns(row) == Catch::Approx(-stencil.constant));
+    for (size_t col = 0; col < 3 * size; col++) {
+      double expected = 0;
+      if (col == i)
+        expected = stencil.left;
+      else if (col == row)
+        expected = stencil.self;
+      else if (col == 2 * size + i)
+        expected = stencil.right;
+      INFO("column " << col);
+      REQUIRE(dense(row, col) == Catch::Approx(expected));
     }
   }
 }
 
-#define CHECK_EQUATION_DIM1(pde, outputStencils)                               \
+#define CHECK_EQUATION_DIM1(pde, ...)                                          \
   SECTION(#pde) {                                                              \
-    auto u = s.createUnknown();                                                \
-    auto pde_system = pde;                                                     \
-    auto [global_data, rpn_pipeline] = pde_system.create();                    \
-    double data[1024];                                                         \
-    FVMAssembler solver(rpn_pipeline, mesh);                                   \
-    LocalAssembler context(mesh, 1, data, FVMLocation::CellCenter);            \
-    auto final_view = solver.assembleLocalCell(context, global_data);          \
-    checkRes(outputStencils, final_view);                                      \
+    std::vector<StencilRes> stencils = {__VA_ARGS__};                          \
+    checkRes(stencils,                                                         \
+             assemble(mesh, stencils.size(),                                   \
+                      [&](const CellUnknown &u, const CellRef &j) -> ASTPtr {  \
+                        return pde;                                            \
+                      }));                                                     \
   }
+
+static ASTPtr vec(double a, double b) { return matrix({{a}, {b}}); }
+
+static ASTPtr diffusionWithMatrix(const CellUnknown &u, const CellRef &j,
+                                  const BoundFaceField &boundary) {
+  auto m = matrix({{1.0, 0.0}, {0.0, -1.0}});
+  return div(j, [&](const FaceRef &f) { return m * grad(u, j, f, boundary); });
+}
 
 TEST_CASE("Basic systems", "[Basic Systems]") {
   Mesh mesh = createCartesianGrid({0}, {3}, {3});
+  auto zero = zeroBoundary(mesh);
 
-  {
-    Symbols s(mesh, 1);
-    auto res = {
-        StencilRes{.self = 1, .constant = 3},
-    };
-    CHECK_EQUATION_DIM1(u + 3.0, res)
-  }
-  {
-    Symbols s(mesh, 2);
-    auto m = s.matRows({{1.0, 0.0}, {0.0, -1.0}});
-    auto res = {
-        StencilRes{.self = -1, .constant = -1, .left = 1, .right = 1},
-        StencilRes{.self = 3, .constant = -2, .left = -1, .right = -1},
-    };
-    CHECK_EQUATION_DIM1(u + div(grad(m * u)) - s.vec({1.0, 2.0}), res)
-  }
-  {
-    Symbols s(mesh, 3);
-    auto res = {
-        StencilRes{.self = -2, .constant = 0, .left = 1, .right = 1},
-        StencilRes{.self = -2, .constant = 0, .left = 1, .right = 1},
-        StencilRes{.self = -2, .constant = 0, .left = 1, .right = 1},
-    };
-    CHECK_EQUATION_DIM1(div(grad(u)), res)
-  }
-  {
-    Symbols s(mesh, 2);
-    auto res = {
-        StencilRes{.self = -1, .constant = -5, .left = 1, .right = 1},
-        StencilRes{.self = -1, .constant = -10, .left = 1, .right = 1},
-    };
-    CHECK_EQUATION_DIM1(u + div(grad(u)) - s.vec({5.0, 10.0}), res)
-  }
-  {
-    Symbols s(mesh, 2);
-    auto res = {
-        StencilRes{.self = 5, .constant = -4},
-        StencilRes{.self = 5, .constant = -4},
-    };
-    CHECK_EQUATION_DIM1(5.0 * u - s.vec({4.0, 4.0}), res)
-  }
+  CHECK_EQUATION_DIM1(u(j) + 3.0, {.self = 1, .constant = 3})
+  CHECK_EQUATION_DIM1(u(j) + diffusionWithMatrix(u, j, zero) - vec(1.0, 2.0),
+                      {.self = -1, .constant = -1, .left = 1, .right = 1},
+                      {.self = 3, .constant = -2, .left = -1, .right = -1})
+  CHECK_EQUATION_DIM1(laplacian(u, j, zero),
+                      {.self = -2, .constant = 0, .left = 1, .right = 1},
+                      {.self = -2, .constant = 0, .left = 1, .right = 1},
+                      {.self = -2, .constant = 0, .left = 1, .right = 1})
+  CHECK_EQUATION_DIM1(u(j) + laplacian(u, j, zero) - vec(5.0, 10.0),
+                      {.self = -1, .constant = -5, .left = 1, .right = 1},
+                      {.self = -1, .constant = -10, .left = 1, .right = 1})
+  CHECK_EQUATION_DIM1(5.0 * u(j) - vec(4.0, 4.0), {.self = 5, .constant = -4},
+                      {.self = 5, .constant = -4})
 }

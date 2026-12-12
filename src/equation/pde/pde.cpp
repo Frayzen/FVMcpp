@@ -1,6 +1,8 @@
 #include "pde.hpp"
 #include "equation/ast/ast.hpp"
 #include "equation/ast/ast_sum.hpp"
+#include "equation/check.hpp"
+#include "equation/pde/validate.hpp"
 #include "equation/rpn/rpn.hpp"
 #include "equation/rpn/rpn_node.hpp"
 #include <algorithm>
@@ -53,20 +55,58 @@ ASTPtr reduce(iterator begin, iterator end, OpType opType) {
 ASTPtr distributeFunction(ASTFunction &sum) {
   assert(sum.getChildren().size() == 1);
   auto res = sum.getChildren()[0]->copy();
-  auto emptySum = sum.copy();
-  emptySum->getChildren().clear();
   if (auto resMat = res->checkType<ASTMatrix>()) {
-    assert(resMat);
+    // CHECK: dividing by a matrix is not dividing by each of its coefficients
+    checkEquation(!sum.checkType<ASTInverse>(),
+                  "division by a vector or a matrix");
     for (size_t i = 0; i < resMat->height; i++) {
       for (size_t j = 0; j < resMat->width; j++) {
-        auto dup = emptySum->copy();
-        dup->getChildren().push_back((*resMat)(i, j)->copy());
+        auto dup = sum.copy();
+        dup->getChildren()[0] = (*resMat)(i, j)->copy();
         (*resMat)(i, j) = dup;
       }
     }
     return resMat->shared_from_this();
   }
   return sum.shared_from_this();
+}
+
+static bool containsSumOver(const ASTPtr &ast, const IndexRef &createdIndex) {
+  if (auto sum = ast->checkType<ASTSum>())
+    if (sum->set->createdIndex.value == createdIndex.value)
+      return true;
+  for (const ASTPtr &child : ast->getChildren())
+    if (containsSumOver(child, createdIndex))
+      return true;
+  return false;
+}
+
+// a * sum(b) = sum(b * a): each item of a sum is directly added to the system,
+// so there cannot be any operation left to apply on its total
+static ASTPtr moveFactorsIntoSum(ASTPtr product) {
+  if (!product->checkType<ASTMultiply>())
+    return product;
+  auto &factors = product->getChildren();
+  auto sumIt =
+      std::find_if(factors.begin(), factors.end(), [](const ASTPtr &factor) {
+        return factor->checkType<ASTSum>();
+      });
+  if (sumIt == factors.end())
+    return product;
+
+  ASTPtr res = (*sumIt)->copy();
+  ASTPtr body = res->getChildren()[0];
+  for (auto it = factors.begin(); it != factors.end(); ++it) {
+    if (it == sumIt)
+      continue;
+    // CHECK: the same sum twice would iterate twice on the same index at once
+    checkEquation(
+        !containsSumOver(*it, res->checkType<ASTSum>()->set->createdIndex),
+        "a sum is multiplied by itself");
+    body = body * *it;
+  }
+  res->getChildren()[0] = moveFactorsIntoSum(body);
+  return res;
 }
 
 ASTPtr expandMulAndSum(ASTPtr eq) {
@@ -93,6 +133,8 @@ ASTPtr expandMulAndSum(ASTPtr eq) {
             topC = topC * child;
         }
       }
+      for (ASTPtr &product : createdPlusChildren)
+        product = moveFactorsIntoSum(product);
       if (createdPlusChildren.size() == 1)
         return createdPlusChildren[0];
       return createdPlus->shared_from_this();
@@ -101,7 +143,7 @@ ASTPtr expandMulAndSum(ASTPtr eq) {
       auto &child = sum->getChildren()[0];
       if (child->checkType<ASTPlus>()) {
         sum->getChildren().clear();
-        auto build = scalar(0);
+        auto build = std::make_shared<ASTPlus>();
         for (auto c : child->getChildren()) {
           auto sumTmp = sum->copy();
           sumTmp->getChildren().push_back(c);
@@ -120,32 +162,6 @@ ASTPtr expandMulAndSum(ASTPtr eq) {
     }
     return node.shared_from_this();
   });
-}
-
-static bool assertLinearInUnknowns(const ASTPtr &node, Location rootLocation) {
-  std::vector<bool> childHasUnknown;
-  childHasUnknown.reserve(node->getChildren().size());
-  for (auto &c : node->getChildren())
-    childHasUnknown.push_back(assertLinearInUnknowns(c, rootLocation));
-
-  bool hasUnknown = false;
-  if (auto unknown = node->checkType<ASTUnknown>()) {
-    hasUnknown = true;
-    assert(unknown->index.location == rootLocation &&
-           "Unsupported unknown not on root location");
-  }
-  for (bool b : childHasUnknown)
-    hasUnknown = hasUnknown || b;
-
-  if (node->checkType<ASTMultiply>()) {
-    int unknownBranches = 0;
-    for (bool b : childHasUnknown)
-      unknownBranches += b ? 1 : 0;
-    assert(unknownBranches <= 1 &&
-           "Nonlinear term: two unknowns multiplied together");
-  }
-
-  return hasUnknown;
 }
 
 void MeshArithmetic::astOfVectorToVectorOfAst() {
@@ -176,15 +192,22 @@ void MeshArithmetic::astOfVectorToVectorOfAst() {
         return node.shared_from_this();
       },
       false);
-  if (auto scalar = ast->checkType<ASTScalar>())
-    ast = matrix({{scalar->scalar}});
+  // A scalar is a vector of one row
+  if (!ast->checkType<ASTMatrix>() && (!hasUnknown || unknownSize == 1)) {
+    auto vector = std::make_shared<ASTMatrix>(1, 1);
+    vector->getChildren().push_back(ast);
+    ast = vector;
+  }
 }
 
 RPN MeshArithmetic::equationToRPN(ASTPtr &equation) {
   // std::cout << "CHECK\n" << *c << "\n";
   ASTPtr res = expandMulAndSum(equation);
   // std::cout << "EXPAND MUL AND SUM\n" << *res << std::endl;
-  assertLinearInUnknowns(res, index.location);
+  // CHECK: without any unknown the row of the matrix is empty, hence singular.
+  // Done after the expansion since terms such as 0 * u are removed by it.
+  checkEquation(!hasUnknown || containsUnknown(res),
+                "a row does not depend on any unknown");
   RPN rpn;
   if (ASTPlus *plus = res->checkType<ASTPlus>())
     rpn = plus->makeRPNAsRoot();
@@ -194,7 +217,7 @@ RPN MeshArithmetic::equationToRPN(ASTPtr &equation) {
   }
   // std::cout << "TO RPN\n" << rpn << "\n";
 
-  updateRPNIds(rpn);
+  updateRPNIds(rpn, index.value);
   // std::cout << "UPDATE RPN IDs \n" << rpn << "\n";
   return rpn;
 }
@@ -210,8 +233,14 @@ std::vector<RPN> MeshArithmetic::process() {
    */
   astOfVectorToVectorOfAst();
   auto mat = ast->checkType<ASTMatrix>();
-  assert(mat);
-  assert(mat->height == unknown.size && mat->width == 1);
+  // CHECK: there must be exactly one equation per row of the unknown
+  checkEquation(mat != nullptr,
+                "it must be a vector with one row per row of the unknown");
+  if (!hasUnknown)
+    unknownSize = mat->height;
+  checkEquation(mat->height == unknownSize && mat->width == 1,
+                "expected a " + std::to_string(unknownSize) +
+                    "x1 vector, got a " + mat->sizeToString() + " matrix");
 
   // We have one equation per unknown row
   std::vector<ASTPtr> equations = ast->getChildren();

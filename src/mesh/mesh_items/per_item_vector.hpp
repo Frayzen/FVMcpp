@@ -19,7 +19,7 @@ public:
   Kokkos::View<size_t *> offsets;
   Kokkos::View<std::remove_const_t<DataType> *> data;
 
-  size_t size() const { return offsets.size() - 1; }
+  size_t size() const { return offsets.size() == 0 ? 0 : offsets.size() - 1; }
 
   ItemValues<DataType> operator[](ItemIdT<itemType> row_idx) {
     size_t offset_id = row_idx;

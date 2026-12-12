@@ -1,0 +1,11 @@
+fvm_add_library(
+  export
+  SOURCES
+  mesh_exporter.cpp
+  time_series_exporter.cpp
+  DEPENDS
+  mesh
+  PRIVATE_LIBRARIES
+  VTK::CommonCore
+  VTK::CommonDataModel
+  VTK::IOXML)

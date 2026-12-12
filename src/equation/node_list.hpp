@@ -12,4 +12,9 @@
   X(Unknown, 0)                                                                \
   X(Sin, 1)                                                                    \
   X(Cos, 1)                                                                    \
-  X(MeshVolume, 0)
+  X(MeshVolume, 0)                                                             \
+  X(MeshNormal, 0)                                                             \
+  X(MeshDistance, 0)                                                           \
+  X(MeshPosition, 0)                                                           \
+  X(Inverse, 1)                                                                \
+  X(Field, 0)

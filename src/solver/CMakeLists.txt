@@ -1,0 +1,9 @@
+fvm_add_library(
+  solver
+  SOURCES
+  solver.cpp
+  DEPENDS
+  kmock
+  matrix
+  PRIVATE_LIBRARIES
+  Eigen3::Eigen)

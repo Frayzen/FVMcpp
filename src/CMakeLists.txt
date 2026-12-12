@@ -1,57 +1,60 @@
-cmake_minimum_required(VERSION 3.10)
-project(FVM)
+# Each folder is a library named FVM<folder>, described by its own CMakeLists.txt
+#
+#   fvm_add_library(<folder>
+#     SOURCES <files>...
+#     DEPENDS <folders>...         # other folders of src/ that are included
+#     PRIVATE_LIBRARIES <libs>...) # external libraries, hidden from the users
+#
+# A folder without sources (headers only) cannot be a static library, it is an
+# INTERFACE one.
+#
+# All the folders share the same include directory (src/), so the compiler does
+# not notice an include that is missing from DEPENDS. A test does it instead.
+function(fvm_add_library folder)
+  cmake_parse_arguments(ARG "" "" "SOURCES;DEPENDS;PRIVATE_LIBRARIES" ${ARGN})
+  set(target FVM${folder})
 
-# Initialize list to collect all library targets
-set(FVMLibraries "")
-
-# Get all directories in the current folder
-file(
-  GLOB children
-  RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-  ${CMAKE_CURRENT_SOURCE_DIR}/*)
-set(SUBDIRS "")
-foreach(child ${children})
-  if(IS_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/${child})
-    list(APPEND SUBDIRS ${child})
-  endif()
-endforeach()
-
-# Iterate over each subdirectory
-foreach(SUBDIR ${SUBDIRS})
-  # Look for .cpp files in this subdirectory
-  file(GLOB_RECURSE SOURCE_FILES ${CMAKE_CURRENT_SOURCE_DIR}/${SUBDIR}/*.cpp)
-
-  message(DEBUG "SOURCES: ${SOURCE_FILES}")
-
-  # If there are source files, create a library
-  if(SOURCE_FILES)
-    # Create library name: FVM + folder name (capitalized) e.g., "matrix" ->
-    # "FVMmatrix"
-    string(REPLACE " " "_" LIB_NAME "FVM${SUBDIR}")
-
-    # Create the library
-    add_library(${LIB_NAME} ${SOURCE_FILES})
-
-    # Add to the list of FVM libraries
-    list(APPEND FVMLibraries ${LIB_NAME})
-
-    # Optional: Set properties for the library
-    target_include_directories(${LIB_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(${LIB_NAME} PUBLIC Eigen3::Eigen)
-
-    message(DEBUG "Created library: ${LIB_NAME} from ${SUBDIR}")
+  if(ARG_SOURCES)
+    add_library(${target} STATIC ${ARG_SOURCES})
+    set(visibility PUBLIC)
+    target_link_libraries(${target} PRIVATE ${ARG_PRIVATE_LIBRARIES})
   else()
-    message(DEBUG "No .cpp files found in ${SUBDIR}, skipping")
+    add_library(${target} INTERFACE)
+    set(visibility INTERFACE)
   endif()
-endforeach()
 
-# Export the list of libraries to parent scope (if this is a subdirectory)
-set(FVMLibraries
-    ${FVMLibraries}
-    PARENT_SCOPE)
+  target_include_directories(${target} ${visibility} ${FVM_SOURCE_DIR})
+  foreach(dependency ${ARG_DEPENDS})
+    target_link_libraries(${target} ${visibility} FVM${dependency})
+  endforeach()
 
+  string(REPLACE ";" "," depends "${ARG_DEPENDS}")
+  add_test(
+    NAME dependencies.${folder}
+    COMMAND
+      ${CMAKE_COMMAND} -DSOURCE_DIR=${FVM_SOURCE_DIR} -DFOLDER=${folder}
+      -DDEPENDS=${depends} -P ${PROJECT_SOURCE_DIR}/cmake/CheckDependencies.cmake)
+endfunction()
+
+set(FVM_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+
+# A folder can only depend on the ones that are above it
+set(FVM_FOLDERS
+    kmock
+    utils
+    mesh
+    matrix
+    solver
+    equation
+    assembler
+    euler
+    io
+    import
+    export)
+
+# Everything at once
 add_library(FlimFVM INTERFACE)
-target_link_libraries(FlimFVM INTERFACE ${FVMLibraries})
-
-# Print summary
-message(DEBUG "Found FVM libraries: ${FVMLibraries}")
+foreach(folder ${FVM_FOLDERS})
+  add_subdirectory(${folder})
+  target_link_libraries(FlimFVM INTERFACE FVM${folder})
+endforeach()

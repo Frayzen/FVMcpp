@@ -1,7 +1,10 @@
 #pragma once
 #include "equation/ast/ast.hpp"
 #include "equation/ast/ast_operators.hpp"
+#include "equation/check.hpp"
 #include "equation/rpn/rpn_node.hpp"
+#include <cassert>
+#include <cmath>
 #include <variant>
 
 class ASTUnknown;
@@ -13,7 +16,10 @@ using ASTAtomicPtr = std::shared_ptr<ASTAtomic>;
 class ASTScalar : public ASTAtomic {
 public:
   const double scalar;
-  ASTScalar(double scalar) : scalar(scalar) {}
+  ASTScalar(double scalar) : scalar(scalar) {
+    // CHECK: a NaN or an infinity would silently spread to the whole solution
+    checkEquation(std::isfinite(scalar), "a scalar is NaN or infinite");
+  }
 
   std::ostream &print(std::ostream &os) const override {
     return os << "ASTScalar(" << scalar << ")";
@@ -47,11 +53,14 @@ public:
   ASTMatrix(size_t width, size_t height) : width(width), height(height) {};
   ASTMatrix(
       std::initializer_list<std::initializer_list<ASTMatrixCoeff>> initializer)
-      : width(initializer.begin()->size()), height(initializer.size()) {
-    assert(initializer.size() != 0);
-    auto ref = initializer.begin()->size();
+      : width(initializer.size() == 0 ? 0 : initializer.begin()->size()),
+        height(initializer.size()) {
+    // CHECK: a matrix needs at least one coefficient
+    checkEquation(width != 0 && height != 0, "a matrix is empty");
     for (auto &row : initializer) {
-      assert(row.size() == ref);
+      // CHECK: every row of a matrix has the same amount of coefficients
+      checkEquation(row.size() == width,
+                    "the rows of a matrix have different sizes");
       for (auto &coeff : row) {
         children.push_back(std::visit(
             [](auto &&v) -> ASTPtr {
@@ -66,7 +75,15 @@ public:
     }
   }
 
-  ASTPtr &operator()(size_t x, size_t y) { return children[y * width + x]; }
+  ASTPtr &operator()(size_t row, size_t col) {
+    // Only reachable through an internal error, sizes are checked beforehand
+    assert(row < height && col < width);
+    return children[row * width + col];
+  }
+
+  std::string sizeToString() const {
+    return std::to_string(height) + "x" + std::to_string(width);
+  }
 
   std::ostream &print(std::ostream &os) const override {
     os << "ASTMatrix(height: " << height << " | width : " << width << ")";
@@ -80,7 +97,10 @@ public:
   }
 
   ASTPtr leftMultiplyWithMat(ASTMatrix &left) override {
-    assert(left.width == height);
+    // CHECK: (n x m) * (p x q) only exists when m == p
+    checkEquation(left.width == height,
+                  "cannot multiply a " + left.sizeToString() +
+                      " matrix with a " + sizeToString() + " one");
     auto res = std::make_shared<ASTMatrix>(width, left.height);
     for (size_t j = 0; j < left.height; j++) {
       for (size_t i = 0; i < width; i++) {
@@ -95,11 +115,14 @@ public:
   }
 
   ASTPtr additionMat(ASTMatrix &mat) override {
-    assert(mat.width == width && mat.height == height);
+    // CHECK: only matrices of the same size can be added
+    checkEquation(mat.width == width && mat.height == height,
+                  "cannot add a " + mat.sizeToString() + " matrix to a " +
+                      sizeToString() + " one");
     auto res = std::make_shared<ASTMatrix>(mat.width, mat.height);
     for (size_t j = 0; j < mat.height; j++) {
       for (size_t i = 0; i < width; i++) {
-        res->getChildren().push_back(mat(i, j) + (*this)(i, j));
+        res->getChildren().push_back(mat(j, i) + (*this)(j, i));
       }
     }
     return res;
@@ -123,4 +146,5 @@ ASTPtr operator*(double left, ASTPtr right);
 ASTPtr operator-(ASTPtr left, double right);
 ASTPtr operator-(double left, ASTPtr right);
 ASTPtr operator/(ASTPtr left, double right);
+ASTPtr operator/(ASTPtr left, ASTPtr right);
 ASTPtr operator/(double left, ASTPtr right);
