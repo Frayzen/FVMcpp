@@ -1,6 +1,5 @@
 #include "solver.hpp"
-#include "kmock/copy.hpp"
-#include "kmock/view.hpp"
+#include <Kokkos_Core.hpp>
 
 #include <Eigen/Sparse>
 #include <Eigen/SparseCholesky>
@@ -36,7 +35,7 @@ Kokkos::View<double *> solve(const LinearSystemMatrix &sys) {
   if (solver.info() != Eigen::Success)
     throw std::runtime_error("Linear solve failed.");
   auto res = Kokkos::View<double *>(x.data(), x.size());
-  auto view = Kokkos::View<double *>(x.size());
-  Kokkos::copy(view, res);
+  auto view = Kokkos::View<double *>("solution", x.size());
+  Kokkos::deep_copy(view, res);
   return view;
 }

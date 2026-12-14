@@ -1,3 +1,4 @@
+#include <Kokkos_Core.hpp>
 #include <cassert>
 #include <iostream>
 
@@ -10,7 +11,10 @@
 #include "mesh/mesh.hpp"
 #include "solver/solver.hpp"
 
-int main() {
+int main(int argc, char *argv[]) {
+  // Must outlive every Kokkos::View: initializes here, finalizes on scope exit
+  Kokkos::ScopeGuard kokkos(argc, argv);
+
   std::cout << "==================================================\n";
   std::cout << "   FVM Parallel Expression Solver Test Execution   \n";
   std::cout << "==================================================\n\n";

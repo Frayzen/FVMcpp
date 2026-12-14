@@ -1,5 +1,5 @@
 #pragma once
-#include "kmock/view.hpp"
+#include <Kokkos_Core.hpp>
 #include <cassert>
 #include <cstdint>
 #include <iomanip>
@@ -13,8 +13,8 @@ public:
   Kokkos::View<uint32_t *> cols;
 
   LinearSystemMatrix(size_t nbCoeffInMat, size_t nbUnknowns)
-      : knowns(nbUnknowns), coeffs(nbCoeffInMat), rows(nbCoeffInMat),
-        cols(nbCoeffInMat) {};
+      : knowns("knowns", nbUnknowns), coeffs("coeffs", nbCoeffInMat),
+        rows("rows", nbCoeffInMat), cols("cols", nbCoeffInMat) {};
 
   void setUnknown(size_t id, double value, uint32_t row, uint32_t col) {
     assert(id < coeffs.size());

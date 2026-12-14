@@ -1,5 +1,5 @@
 #include "iterator_manager.hpp"
-#include "kmock/view.hpp"
+#include <Kokkos_Core.hpp>
 
 static Kokkos::pair<IndexValue *, size_t> getList(Topology &topo,
                                                   IndexValue referenceIndex,

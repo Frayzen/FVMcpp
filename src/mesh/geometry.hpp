@@ -1,6 +1,6 @@
 #pragma once
 
-#include "kmock/view.hpp"
+#include <Kokkos_Core.hpp>
 #include "mesh/coord.hpp"
 #include "mesh/dimension.hpp"
 #include "mesh/mesh_items/item_id.hpp"
@@ -13,7 +13,8 @@ public:
   Kokkos::View<double **> nodes;
 
   Geometry(const size_t nbNode, Dimension dimension)
-      : dimension(dimension), nodes(nbNode, static_cast<size_t>(dimension)) {};
+      : dimension(dimension),
+        nodes("geometry_nodes", nbNode, static_cast<size_t>(dimension)) {};
 
   Kokkos::View<double *> operator[](NodeId nodeId) const {
     return Kokkos::subview(nodes, static_cast<size_t>(nodeId), Kokkos::ALL());

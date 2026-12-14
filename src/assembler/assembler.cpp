@@ -66,7 +66,8 @@ std::pair<size_t, Kokkos::View<size_t *>>
 computeAmountCoeff(AssemblerContext &context) {
   const size_t MAX_ENCOUNTERED_INDICES = 16;
   size_t amountReduced = 0;
-  Kokkos::View<size_t *> coeffOffsets(context.amountRootNodeItems);
+  Kokkos::View<size_t *> coeffOffsets("coeff_offsets",
+                                      context.amountRootNodeItems);
   for (size_t rootId = 0; rootId < context.amountRootNodeItems; rootId++) {
     IteratorManager itManager(context, rootId, context.rootLocation);
 
@@ -143,7 +144,7 @@ LinearSystemMatrix Assembler::assemble(Mesh &mesh) {
       .rootLocation = rootLocation,
       .rpnNodes = linearize(rpns),
       .iterators = Kokkos::View<AssemblerIterator **>(
-          amountRootIndexItem, stats.maxSimultaneousIndices),
+          "iterators", amountRootIndexItem, stats.maxSimultaneousIndices),
   };
 
   precomputeRequiredMeshConnectivity(mesh, stats.maxSimultaneousIndices);
@@ -151,7 +152,8 @@ LinearSystemMatrix Assembler::assemble(Mesh &mesh) {
   auto [amountCoeffInSystem, coeffOffsets] = computeAmountCoeff(context);
   std::cout << "FOUND " << amountCoeffInSystem << " COEFFS " << std::endl;
 
-  Kokkos::View<double **> stackView(amountRootIndexItem, stats.maxDepth);
+  Kokkos::View<double **> stackView("stack", amountRootIndexItem,
+                                   stats.maxDepth);
 
   size_t nbKnowns = amountRootIndexItem * unknownSize;
   LinearSystemMatrix mat(amountCoeffInSystem, nbKnowns);

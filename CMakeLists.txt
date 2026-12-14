@@ -15,12 +15,13 @@ if(CCACHE_PROGRAM)
 endif()
 
 find_package(Eigen3 REQUIRED)
+find_package(Kokkos REQUIRED CONFIG)
 
 add_subdirectory(src)
 add_subdirectory(tests)
 
 add_executable(main main.cpp)
-target_link_libraries(main FlimFVM)
+target_link_libraries(main FlimFVM Kokkos::kokkos)
 
 add_custom_target(
   check

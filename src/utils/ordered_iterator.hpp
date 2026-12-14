@@ -1,5 +1,5 @@
 #pragma once
-#include "kmock/view.hpp"
+#include <Kokkos_Core.hpp>
 #include <iterator>
 
 template <typename T> class OrderedIterator {

@@ -2,7 +2,7 @@
 
 #include "assembler/index.hpp"
 #include "equation/rpn/rpn_node.hpp"
-#include "kmock/view.hpp"
+#include <Kokkos_Core.hpp>
 #include "mesh/mesh.hpp"
 
 struct AssemblerIterator {

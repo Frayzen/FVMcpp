@@ -1,5 +1,5 @@
 #pragma once
-#include "kmock/view.hpp"
+#include <Kokkos_Core.hpp>
 #include "mesh/mesh_items/item_id.hpp"
 #include "mesh/mesh_items/item_values.hpp"
 #include <vector>
@@ -9,7 +9,8 @@ public:
   PerItemVector() = default;
   PerItemVector(std::vector<size_t> offsets_vec,
                 std::vector<std::remove_const_t<DataType>> data_vec)
-      : offsets(offsets_vec.size()), data(data_vec.size()) {
+      : offsets("per_item_vector_offsets", offsets_vec.size()),
+        data("per_item_vector_data", data_vec.size()) {
     for (size_t i = 0; i < offsets_vec.size(); i++)
       offsets(i) = offsets_vec[i];
     for (size_t i = 0; i < data_vec.size(); i++)

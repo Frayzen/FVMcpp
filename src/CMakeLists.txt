@@ -37,7 +37,7 @@ foreach(SUBDIR ${SUBDIRS})
 
     # Optional: Set properties for the library
     target_include_directories(${LIB_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(${LIB_NAME} PUBLIC Eigen3::Eigen)
+    target_link_libraries(${LIB_NAME} PUBLIC Eigen3::Eigen Kokkos::kokkos)
 
     message(DEBUG "Created library: ${LIB_NAME} from ${SUBDIR}")
   else()

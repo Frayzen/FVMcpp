@@ -1,7 +1,7 @@
 #pragma once
 
 #include "equation/rpn/rpn_node.hpp"
-#include "kmock/view.hpp"
+#include <Kokkos_Core.hpp>
 #include <memory>
 #include <vector>
 

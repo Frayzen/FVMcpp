@@ -153,7 +153,7 @@ Kokkos::View<RPNNode *> linearize(std::vector<RPN> rpns) {
   for (auto rpn : rpns)
     amount += rpn.nodes.size();
   amount += rpns.size();
-  Kokkos::View<RPNNode *> res(amount);
+  Kokkos::View<RPNNode *> res("rpn_nodes", amount);
   size_t i = 0;
   for (auto rpn : rpns) {
     for (auto node : rpn.nodes) {

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "kmock/view.hpp"
+#include <Kokkos_Core.hpp>
 #include "mesh/dimension.hpp"
 #include "mesh/mesh_items/item_values.hpp"
 #include <cassert>

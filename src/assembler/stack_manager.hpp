@@ -1,6 +1,6 @@
 #pragma once
 
-#include "kmock/view.hpp"
+#include <Kokkos_Core.hpp>
 class StackManager {
   Kokkos::View<double *> stack;
   size_t topIndex;

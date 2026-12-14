@@ -1,5 +1,5 @@
 #pragma once
-#include "kmock/view.hpp"
+#include <Kokkos_Core.hpp>
 #include "utils/ordered_iterator.hpp"
 #include "utils/view_iterator.hpp"
 #include <cstddef>
